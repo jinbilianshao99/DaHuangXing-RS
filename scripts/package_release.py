@@ -100,9 +100,10 @@ def main() -> int:
     os.chmod(lin_inst, 0o755)
 
     # --- checksums ---
+    # Checksums cover only this version's artifacts (older releases keep their own).
     sums = []
     for p in sorted(RELEASE.iterdir()):
-        if p.is_file() and p.name != "SHA256SUMS.txt":
+        if p.is_file() and p.name != "SHA256SUMS.txt" and f"v{VERSION}-" in p.name:
             sums.append(f"{sha256(p)}  {p.name}")
     (RELEASE / "SHA256SUMS.txt").write_text("\n".join(sums) + "\n", encoding="utf-8")
 
