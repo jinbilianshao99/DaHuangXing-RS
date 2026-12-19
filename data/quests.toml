@@ -1,0 +1,17 @@
+schema_version = 1
+
+[[quests]]
+id = "quest.shidengdu.wolf_king"
+name = "悬赏·黑风林除妖"
+desc = "黑风林近来妖兽横行，黑风狼王率狼群袭扰石灯渡。揭榜除妖，还村落安宁。"
+[[quests.objectives]]
+type = "defeat"
+enemy = "enemy.boss.wolf_king"
+count = 1
+text = "击败黑风林首领·黑风狼王"
+[quests.reward]
+copper = 120
+karma = 0
+[[quests.reward.items]]
+item = "item.potion_mana"
+quantity = 2

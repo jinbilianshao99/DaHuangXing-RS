@@ -1,0 +1,88 @@
+schema_version = 1
+
+[[skills]]
+id = "skill.attack.basic"
+name = "普攻"
+desc = "朝瞄准方向挥出武器，命中扇形范围内的敌人。"
+hotkey = "LMB"
+mana_cost = 0
+cooldown_ticks = 30
+windup_ticks = 8
+recovery_ticks = 6
+damage_multiplier_bp = 10000
+[skills.effect]
+type = "melee"
+range = 1300
+arc_deg = 110
+
+[[skills]]
+id = "skill.sword.qingyuan"
+name = "青元剑气"
+desc = "凝木灵为剑气射出，命中第一个敌人。"
+hotkey = "Q"
+element = "wood"
+mana_cost = 12
+cooldown_ticks = 120
+windup_ticks = 12
+recovery_ticks = 10
+damage_multiplier_bp = 12500
+[skills.effect]
+type = "projectile"
+speed = 250
+lifetime_ticks = 48
+radius = 250
+aoe_radius = 0
+
+[[skills]]
+id = "skill.fire.fireball"
+name = "赤炎火球"
+desc = "掷出火球，落点炸开灼烧周围敌人。"
+hotkey = "E"
+element = "fire"
+mana_cost = 18
+cooldown_ticks = 180
+windup_ticks = 18
+recovery_ticks = 12
+damage_multiplier_bp = 15000
+[skills.effect]
+type = "projectile"
+speed = 190
+lifetime_ticks = 44
+radius = 300
+aoe_radius = 1600
+[skills.status]
+kind = "burn"
+chance_bp = 8000
+damage_per_sec = 5
+duration_ticks = 180
+
+[[skills]]
+id = "skill.support.spirit_shield"
+name = "灵盾术"
+desc = "以灵力凝成护盾，吸收伤害后破碎。"
+hotkey = "R"
+mana_cost = 15
+cooldown_ticks = 300
+windup_ticks = 6
+recovery_ticks = 6
+damage_multiplier_bp = 1
+[skills.effect]
+type = "shield"
+base = 40
+spirit_bp = 5000
+duration_ticks = 300
+
+[[skills]]
+id = "skill.movement.dun"
+name = "遁术"
+desc = "身形化作残影，朝瞄准方向疾掠三丈。"
+hotkey = "F"
+mana_cost = 10
+cooldown_ticks = 150
+windup_ticks = 2
+recovery_ticks = 6
+damage_multiplier_bp = 1
+[skills.effect]
+type = "dash"
+distance = 3000
+ticks = 12

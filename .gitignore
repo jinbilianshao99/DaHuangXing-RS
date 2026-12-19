@@ -1,0 +1,13 @@
+/target/
+/tools/
+/.staging/
+/dist/
+/artifacts/
+/godot/.godot/
+# 许可禁止再分发（Pixel_Poem 自定义许可）：仅本地原型占位，不入库
+/godot/assets/third_party/pixel-srpg-forge/dungeon/
+/godot/android/
+*.tmp
+*.log
+.DS_Store
+Thumbs.db

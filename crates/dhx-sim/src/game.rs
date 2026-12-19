@@ -1,0 +1,521 @@
+//! `Game` is the public façade of the authoritative simulation.
+//!
+//! It owns the ECS world, the fixed-order schedule and the immutable content
+//! registry, and exposes the command/step/view/save API used by the CLI, tests
+//! and the Godot bridge.
+
+use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::sync::Arc;
+
+use bevy_ecs::prelude::*;
+use bevy_ecs::schedule::Schedule;
+use dhx_content::ContentRegistry;
+use dhx_model::character::CharacterProfile;
+use dhx_model::command::{Command, CommandEnvelope};
+use dhx_model::event::DomainEvent;
+use dhx_model::geometry::{Pos, Vec2};
+use dhx_model::ids::{CommandId, EntityId};
+use dhx_model::realm::Realm;
+use dhx_model::save::*;
+use dhx_model::view::{MapView, ViewSnapshot};
+
+use crate::components::*;
+use crate::error::SimError;
+use crate::rules::*;
+use crate::spawn::spawn_map_entities;
+use crate::systems::{
+    sys_apply_commands, sys_clock, sys_deaths, sys_enemy_ai, sys_meditate, sys_pickup,
+    sys_player_cast, sys_player_move, sys_projectiles, sys_revision, sys_statuses,
+};
+use crate::util::tile_center;
+use crate::view::{build_map_view, build_view};
+
+/// The authoritative game session.
+pub struct Game {
+    world: World,
+    schedule: Schedule,
+    registry: Arc<ContentRegistry>,
+}
+
+fn build_schedule() -> Schedule {
+    let mut schedule = Schedule::default();
+    schedule.add_systems(
+        (
+            sys_apply_commands,
+            sys_player_move,
+            sys_player_cast,
+            sys_enemy_ai,
+            sys_projectiles,
+            sys_statuses,
+            sys_deaths,
+            sys_pickup,
+            sys_meditate,
+            sys_clock,
+            sys_revision,
+        )
+            .chain(),
+    );
+    schedule
+}
+
+impl Game {
+    /// Create a fresh world for the given character profile.
+    pub fn new(
+        registry: Arc<ContentRegistry>,
+        seed: u64,
+        profile: &CharacterProfile,
+    ) -> Result<Self, SimError> {
+        profile.validate().map_err(SimError::InvalidProfile)?;
+        let mut world = World::new();
+        world.insert_resource(RegistryRes(registry.clone()));
+        world.insert_resource(ClockRes {
+            tick: 0,
+            world_minute: 480,
+            sub_ticks: 0,
+        });
+        world.insert_resource(WorldSeedRes(seed));
+        world.insert_resource(IdAlloc {
+            next_entity: 100_000,
+        });
+        world.insert_resource(EventBus {
+            events: VecDeque::new(),
+            next_id: 1,
+            overflow_dropped: 0,
+        });
+        world.insert_resource(InputState::default());
+        world.insert_resource(PendingCommands::default());
+        world.insert_resource(QuestLog {
+            quests: registry
+                .quests()
+                .iter()
+                .map(|q| QuestRuntime {
+                    id: q.id.clone(),
+                    state: QuestState::Available,
+                    progress: vec![0; q.objectives.len()],
+                })
+                .collect(),
+        });
+        world.insert_resource(KarmaLog::default());
+        world.insert_resource(DeadEnemies::default());
+        world.insert_resource(DropRegistry::default());
+        world.insert_resource(Revision(0));
+        world.insert_resource(TimeAccum::default());
+        world.insert_resource(ToastThrottle::default());
+
+        let attrs = profile.final_attributes();
+        let (max_hp, max_mp, stats) =
+            derived_stats(attrs, &dhx_content::types::StatBonuses::default());
+        let mut inventory = Vec::new();
+        let mut next_item_id = 1u64;
+        for (item, qty) in profile.origin.starting_items() {
+            inventory.push(ItemInstance {
+                id: next_item_id,
+                def_id: (*item).to_string(),
+                quantity: *qty,
+            });
+            next_item_id += 1;
+        }
+        let pd = PlayerData {
+            name: profile.name.trim().to_string(),
+            origin: profile.origin,
+            age: profile.age,
+            spiritual_root: profile.spiritual_root.clone(),
+            attributes: attrs,
+            realm: Realm::Mortal,
+            copper: profile.origin.starting_copper(),
+            karma: 0,
+            sin: 0,
+            inventory,
+            equipment: Equipment::default(),
+            next_item_id,
+            defending: false,
+            meditating: false,
+            cast: None,
+            cooldowns: BTreeMap::new(),
+            dash: None,
+            statuses: Vec::new(),
+            aim: Vec2::new(0, 1000),
+            facing: Vec2::new(0, 1000),
+        };
+        world.insert_resource(pd);
+
+        let start_map = registry
+            .map("map.shidengdu")
+            .or_else(|| registry.maps().first())
+            .ok_or_else(|| SimError::MissingDefinition("map".to_string()))?
+            .clone();
+        let grid = ContentRegistry::map_grid(&start_map);
+        world.insert_resource(CurrentMap {
+            id: start_map.id.clone(),
+            width: start_map.width as i32,
+            height: start_map.height as i32,
+            grid,
+        });
+        let spawn_pos = tile_center(start_map.spawn);
+        let player = world
+            .spawn((
+                DomainEntity(EntityId::PLAYER.raw()),
+                PlayerTag,
+                Position(spawn_pos),
+                Facing(Vec2::new(0, 1000)),
+                Vitals {
+                    hp: max_hp,
+                    max_hp,
+                    mp: max_mp,
+                    max_mp,
+                    shield: 0,
+                    shield_expires_tick: 0,
+                },
+                CombatStats {
+                    attack: stats.attack,
+                    defense: stats.defense,
+                    crit_bp: stats.crit_bp,
+                    move_speed: stats.move_speed,
+                },
+            ))
+            .id();
+        world.insert_resource(PlayerEntity(player));
+        spawn_map_entities(&mut world, &start_map.id);
+
+        Ok(Self {
+            world,
+            schedule: build_schedule(),
+            registry,
+        })
+    }
+
+    /// Rebuild a session from a validated save payload.
+    pub fn from_save(registry: Arc<ContentRegistry>, data: &SaveData) -> Result<Self, SimError> {
+        if data.save_schema != SAVE_SCHEMA_VERSION {
+            return Err(SimError::InvalidSave(format!(
+                "不支持的存档 schema {}（期望 {}）",
+                data.save_schema, SAVE_SCHEMA_VERSION
+            )));
+        }
+        if data.content_digest != registry.digest {
+            return Err(SimError::InvalidSave(
+                "内容版本与存档不一致（content_digest 不匹配）".to_string(),
+            ));
+        }
+        let Some(map_def) = registry.map(&data.player.map).cloned() else {
+            return Err(SimError::UnknownMap(data.player.map.clone()));
+        };
+        let mut world = World::new();
+        world.insert_resource(RegistryRes(registry.clone()));
+        world.insert_resource(ClockRes {
+            tick: data.tick,
+            world_minute: data.world_minute,
+            sub_ticks: 0,
+        });
+        world.insert_resource(WorldSeedRes(data.world_seed));
+        world.insert_resource(IdAlloc {
+            next_entity: data.next_entity_id.max(100_000),
+        });
+        world.insert_resource(EventBus {
+            events: VecDeque::new(),
+            next_id: data.next_event_id.max(1),
+            overflow_dropped: 0,
+        });
+        world.insert_resource(InputState::default());
+        world.insert_resource(PendingCommands::default());
+        world.insert_resource(KarmaLog {
+            ledger: data.karma_ledger.clone(),
+        });
+        world.insert_resource(Revision(0));
+        world.insert_resource(TimeAccum::default());
+        world.insert_resource(ToastThrottle::default());
+
+        // Quests: restore saved states, append any newly added quest definitions as Available.
+        let mut quests: Vec<QuestRuntime> = Vec::new();
+        for qdef in registry.quests() {
+            let saved = data.quests.iter().find(|q| q.id == qdef.id);
+            quests.push(QuestRuntime {
+                id: qdef.id.clone(),
+                state: saved.map(|s| s.state).unwrap_or(QuestState::Available),
+                progress: saved
+                    .map(|s| s.progress.clone())
+                    .unwrap_or_else(|| vec![0; qdef.objectives.len()]),
+            });
+        }
+        world.insert_resource(QuestLog { quests });
+        world.insert_resource(DeadEnemies {
+            ids: data.dead_enemies.iter().copied().collect::<HashSet<u64>>(),
+        });
+        world.insert_resource(DropRegistry {
+            drops: data.drops.iter().map(|d| (d.id, d.clone())).collect(),
+        });
+
+        let bonus = equipment_bonuses(&registry, &data.player.equipment, &data.player.inventory);
+        let (max_hp, max_mp, stats) = derived_stats(data.player.attributes, &bonus);
+        let pd = PlayerData {
+            name: data.player.name.clone(),
+            origin: data.player.origin,
+            age: data.player.age,
+            spiritual_root: data.player.spiritual_root.clone(),
+            attributes: data.player.attributes,
+            realm: data.player.realm,
+            copper: data.player.copper,
+            karma: data.player.karma,
+            sin: data.player.sin,
+            inventory: data.player.inventory.clone(),
+            equipment: data.player.equipment.clone(),
+            next_item_id: data.player.next_item_id.max(1),
+            defending: false,
+            meditating: false,
+            cast: None,
+            cooldowns: BTreeMap::new(),
+            dash: None,
+            statuses: Vec::new(),
+            aim: data.player.facing,
+            facing: data.player.facing,
+        };
+        world.insert_resource(pd);
+
+        let grid = ContentRegistry::map_grid(&map_def);
+        world.insert_resource(CurrentMap {
+            id: map_def.id.clone(),
+            width: map_def.width as i32,
+            height: map_def.height as i32,
+            grid,
+        });
+        let player = world
+            .spawn((
+                DomainEntity(EntityId::PLAYER.raw()),
+                PlayerTag,
+                Position(data.player.pos),
+                Facing(data.player.facing),
+                Vitals {
+                    hp: data.player.hp.clamp(1, max_hp),
+                    max_hp,
+                    mp: data.player.mp.clamp(0, max_mp),
+                    max_mp,
+                    shield: data.player.shield.max(0),
+                    shield_expires_tick: 0,
+                },
+                CombatStats {
+                    attack: stats.attack,
+                    defense: stats.defense,
+                    crit_bp: stats.crit_bp,
+                    move_speed: stats.move_speed,
+                },
+            ))
+            .id();
+        world.insert_resource(PlayerEntity(player));
+        spawn_map_entities(&mut world, &map_def.id);
+
+        Ok(Self {
+            world,
+            schedule: build_schedule(),
+            registry,
+        })
+    }
+
+    /// Queue a command; validation happens at the next tick (design §11.4).
+    pub fn submit(&mut self, cmd: Command) -> Result<(), SimError> {
+        let mut q = self.world.resource_mut::<PendingCommands>();
+        if q.queue.len() >= COMMAND_QUEUE_LIMIT {
+            return Err(SimError::QueueFull);
+        }
+        let id = q.next_id;
+        q.next_id += 1;
+        q.queue.push_back(CommandEnvelope {
+            id: CommandId(id),
+            issuer: EntityId::PLAYER,
+            payload: cmd,
+        });
+        Ok(())
+    }
+
+    /// Advance exactly one fixed logic tick (1/60 s).
+    pub fn step(&mut self) {
+        self.schedule.run(&mut self.world);
+    }
+
+    pub fn advance(&mut self, ticks: u64) {
+        for _ in 0..ticks {
+            self.step();
+        }
+    }
+
+    /// Advance using real frame time; fixed ticks are accumulated so logic stays 60 Hz.
+    /// Returns the number of ticks executed.
+    pub fn advance_realtime(&mut self, delta_seconds: f64) -> u32 {
+        if !delta_seconds.is_finite() || delta_seconds <= 0.0 {
+            return 0;
+        }
+        let clamped = delta_seconds.min(0.25);
+        let ticks = {
+            let mut acc = self.world.resource_mut::<TimeAccum>();
+            acc.accum += clamped * 60.0;
+            let n = acc.accum.floor();
+            acc.accum -= n;
+            (n as u32).min(15)
+        };
+        for _ in 0..ticks {
+            self.step();
+        }
+        ticks
+    }
+
+    pub fn drain_events(&mut self, max: usize) -> Vec<DomainEvent> {
+        let mut bus = self.world.resource_mut::<EventBus>();
+        let mut out = Vec::new();
+        for _ in 0..max {
+            match bus.events.pop_front() {
+                Some(e) => out.push(e),
+                None => break,
+            }
+        }
+        out
+    }
+
+    pub fn pending_events(&self) -> usize {
+        self.world.resource::<EventBus>().events.len()
+    }
+
+    pub fn view(&mut self) -> ViewSnapshot {
+        build_view(&mut self.world)
+    }
+
+    pub fn map_view(&self) -> MapView {
+        build_map_view(&self.world, &self.registry)
+    }
+
+    pub fn tick(&self) -> u64 {
+        self.world.resource::<ClockRes>().tick
+    }
+
+    pub fn world_minute(&self) -> u64 {
+        self.world.resource::<ClockRes>().world_minute
+    }
+
+    pub fn content_digest(&self) -> &str {
+        &self.registry.digest
+    }
+
+    pub fn registry(&self) -> &Arc<ContentRegistry> {
+        &self.registry
+    }
+
+    /// Authoritative save payload (no ECS handles, no render state).
+    pub fn snapshot(&self) -> SaveData {
+        let c = self.world.resource::<ClockRes>();
+        let pd = self.world.resource::<PlayerData>();
+        let pe = self.world.resource::<PlayerEntity>().0;
+        let vitals = self.world.get::<Vitals>(pe).copied().unwrap_or(Vitals {
+            hp: 1,
+            max_hp: 1,
+            mp: 0,
+            max_mp: 0,
+            shield: 0,
+            shield_expires_tick: 0,
+        });
+        let pos = self
+            .world
+            .get::<Position>(pe)
+            .map(|p| p.0)
+            .unwrap_or_default();
+        let facing = self
+            .world
+            .get::<Facing>(pe)
+            .map(|f| f.0)
+            .unwrap_or_default();
+        let map = self.world.resource::<CurrentMap>().id.clone();
+        let quests = self
+            .world
+            .resource::<QuestLog>()
+            .quests
+            .iter()
+            .map(|q| QuestSave {
+                id: q.id.clone(),
+                state: q.state,
+                progress: q.progress.clone(),
+            })
+            .collect();
+        let mut dead: Vec<u64> = self
+            .world
+            .resource::<DeadEnemies>()
+            .ids
+            .iter()
+            .copied()
+            .collect();
+        dead.sort_unstable();
+        let mut drops: Vec<DropSave> = self
+            .world
+            .resource::<DropRegistry>()
+            .drops
+            .values()
+            .cloned()
+            .collect();
+        drops.sort_by_key(|d| d.id);
+        SaveData {
+            save_schema: SAVE_SCHEMA_VERSION,
+            game_version: env!("CARGO_PKG_VERSION").to_string(),
+            content_digest: self.registry.digest.clone(),
+            world_seed: self.world.resource::<WorldSeedRes>().0,
+            tick: c.tick,
+            world_minute: c.world_minute,
+            calendar: Calendar::from_world_minute(c.world_minute),
+            player: PlayerSave {
+                name: pd.name.clone(),
+                origin: pd.origin,
+                age: pd.age,
+                spiritual_root: pd.spiritual_root.clone(),
+                attributes: pd.attributes,
+                realm: pd.realm,
+                copper: pd.copper,
+                karma: pd.karma,
+                sin: pd.sin,
+                hp: vitals.hp,
+                mp: vitals.mp,
+                shield: vitals.shield,
+                map,
+                pos,
+                facing,
+                inventory: pd.inventory.clone(),
+                equipment: pd.equipment.clone(),
+                next_item_id: pd.next_item_id,
+            },
+            quests,
+            dead_enemies: dead,
+            drops,
+            next_entity_id: self.world.resource::<IdAlloc>().next_entity,
+            next_event_id: self.world.resource::<EventBus>().next_id,
+            karma_ledger: self.world.resource::<KarmaLog>().ledger.clone(),
+        }
+    }
+
+    /// Canonical hash of the authoritative state (used by replay verification).
+    pub fn state_hash(&self) -> String {
+        let data = self.snapshot();
+        let bytes = serde_json::to_vec(&data).unwrap_or_default();
+        blake3::hash(&bytes).to_hex().to_string()
+    }
+
+    pub fn player_pos(&self) -> Option<Pos> {
+        let pe = self.world.resource::<PlayerEntity>().0;
+        self.world.get::<Position>(pe).map(|p| p.0)
+    }
+
+    pub fn player_hp(&self) -> i32 {
+        let pe = self.world.resource::<PlayerEntity>().0;
+        self.world.get::<Vitals>(pe).map(|v| v.hp).unwrap_or(0)
+    }
+
+    pub fn player_mp(&self) -> i32 {
+        let pe = self.world.resource::<PlayerEntity>().0;
+        self.world.get::<Vitals>(pe).map(|v| v.mp).unwrap_or(0)
+    }
+
+    pub fn copper(&self) -> u32 {
+        self.world.resource::<PlayerData>().copper
+    }
+
+    pub fn karma(&self) -> i32 {
+        self.world.resource::<PlayerData>().karma
+    }
+
+    pub fn current_map(&self) -> String {
+        self.world.resource::<CurrentMap>().id.clone()
+    }
+}

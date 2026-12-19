@@ -1,0 +1,19 @@
+[package]
+name = "dhx-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "dhx"
+path = "src/main.rs"
+
+[dependencies]
+dhx-model.workspace = true
+dhx-content.workspace = true
+dhx-sim.workspace = true
+dhx-save.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+thiserror.workspace = true

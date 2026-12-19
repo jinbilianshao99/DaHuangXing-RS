@@ -1,0 +1,235 @@
+schema_version = 1
+
+# 12 件装备模板（M1）：主武器 3 / 衣甲 3 / 头部 2 / 鞋履 2 / 饰品 2
+[[items]]
+id = "item.blade_rusty"
+name = "柴刀"
+desc = "农家柴刀，刃口粗糙，聊胜于无。"
+kind = "equipment"
+slot = "main_weapon"
+rarity = "common"
+max_stack = 1
+value = 8
+icon = "weapon_blade"
+[items.bonuses]
+attack = 4
+
+[[items]]
+id = "item.iron_sword"
+name = "铁剑"
+desc = "铁匠铺打造的常见长剑，坚实可靠。"
+kind = "equipment"
+slot = "main_weapon"
+rarity = "common"
+max_stack = 1
+value = 30
+icon = "weapon_sword"
+[items.bonuses]
+attack = 8
+
+[[items]]
+id = "item.greenwood_sword"
+name = "青木剑"
+desc = "以青木灵材炼制的长剑，剑气自带木灵。"
+kind = "equipment"
+slot = "main_weapon"
+rarity = "uncommon"
+max_stack = 1
+value = 80
+element = "wood"
+icon = "weapon_greenwood"
+[items.bonuses]
+attack = 12
+
+[[items]]
+id = "item.cloth_robe"
+name = "布衣"
+desc = "粗麻织成的布衣，聊以蔽体。"
+kind = "equipment"
+slot = "body"
+rarity = "common"
+max_stack = 1
+value = 12
+icon = "armor_cloth"
+[items.bonuses]
+defense = 3
+max_hp = 10
+
+[[items]]
+id = "item.leather_armor"
+name = "皮甲"
+desc = "硝制兽皮缝成的轻甲，护住要害。"
+kind = "equipment"
+slot = "body"
+rarity = "uncommon"
+max_stack = 1
+value = 40
+icon = "armor_leather"
+[items.bonuses]
+defense = 6
+max_hp = 20
+
+[[items]]
+id = "item.iron_armor"
+name = "玄铁甲"
+desc = "掺入玄铁的重甲，寻常妖兽难伤分毫。"
+kind = "equipment"
+slot = "body"
+rarity = "rare"
+max_stack = 1
+value = 120
+icon = "armor_iron"
+[items.bonuses]
+defense = 10
+max_hp = 30
+
+[[items]]
+id = "item.cloth_headband"
+name = "布巾"
+desc = "束发的粗布巾，略挡风尘。"
+kind = "equipment"
+slot = "head"
+rarity = "common"
+max_stack = 1
+value = 6
+icon = "head_cloth"
+[items.bonuses]
+defense = 1
+
+[[items]]
+id = "item.iron_helm"
+name = "铁盔"
+desc = "铁片铆成的头盔，护住头颅。"
+kind = "equipment"
+slot = "head"
+rarity = "uncommon"
+max_stack = 1
+value = 30
+icon = "head_iron"
+[items.bonuses]
+defense = 3
+max_hp = 10
+
+[[items]]
+id = "item.cloth_shoes"
+name = "草鞋"
+desc = "编草而成的鞋，轻便跟脚。"
+kind = "equipment"
+slot = "feet"
+rarity = "common"
+max_stack = 1
+value = 5
+icon = "feet_cloth"
+[items.bonuses]
+defense = 1
+move_speed = 2
+
+[[items]]
+id = "item.iron_boots"
+name = "铁靴"
+desc = "包铁的战靴，沉稳耐磨。"
+kind = "equipment"
+slot = "feet"
+rarity = "uncommon"
+max_stack = 1
+value = 28
+icon = "feet_iron"
+[items.bonuses]
+defense = 2
+max_hp = 8
+
+[[items]]
+id = "item.jade_pendant"
+name = "玉佩"
+desc = "温润的灵玉，佩之凝神养气。"
+kind = "equipment"
+slot = "accessory"
+rarity = "uncommon"
+max_stack = 1
+value = 50
+icon = "acc_jade"
+[items.bonuses]
+max_hp = 20
+max_mp = 10
+
+[[items]]
+id = "item.ward_charm"
+name = "护身符"
+desc = "村中庙祝所画的护身符，略可挡灾。"
+kind = "equipment"
+slot = "accessory"
+rarity = "common"
+max_stack = 1
+value = 25
+icon = "acc_charm"
+[items.bonuses]
+defense = 2
+max_mp = 10
+
+# 消耗品
+[[items]]
+id = "item.potion_heal"
+name = "金创药"
+desc = "常见伤药，服用后回复 80 点气血。"
+kind = "consumable"
+rarity = "common"
+max_stack = 20
+value = 15
+icon = "potion_heal"
+[items.use_effect]
+type = "heal"
+hp = 80
+
+[[items]]
+id = "item.potion_mana"
+name = "回气丹"
+desc = "回气养元的丹丸，服用后回复 60 点灵力。"
+kind = "consumable"
+rarity = "common"
+max_stack = 20
+value = 18
+icon = "potion_mana"
+[items.use_effect]
+type = "restore_mana"
+mp = 60
+
+# 材料
+[[items]]
+id = "item.wolf_pelt"
+name = "狼皮"
+desc = "黑风狼的皮毛，可制皮甲。"
+kind = "material"
+rarity = "common"
+max_stack = 99
+value = 8
+icon = "mat_pelt"
+
+[[items]]
+id = "item.spirit_herb"
+name = "灵草"
+desc = "蕴含微弱灵气的草叶，可入丹方。"
+kind = "material"
+rarity = "common"
+max_stack = 99
+value = 10
+icon = "mat_herb"
+
+[[items]]
+id = "item.shade_dust"
+name = "幽影尘"
+desc = "影魅消散后留下的幽暗粉尘。"
+kind = "material"
+rarity = "uncommon"
+max_stack = 99
+value = 14
+icon = "mat_shade"
+
+[[items]]
+id = "item.wolf_king_core"
+name = "狼王内丹"
+desc = "黑风狼王凝聚的妖丹，灵气充盈。"
+kind = "material"
+rarity = "rare"
+max_stack = 9
+value = 120
+icon = "mat_core"

@@ -1,0 +1,223 @@
+schema_version = 1
+
+[[maps]]
+id = "map.shidengdu"
+name = "石灯渡"
+desc = "凡间村落，灵脉衰微却民风淳朴。村口悬赏板常贴有除妖榜文。"
+width = 40
+height = 30
+tile_size_px = 32
+tiles = [
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "T................................~~~...T",
+  "T................................~~~...T",
+  "T................................~~~...T",
+  "T.....#####......................~~~...T",
+  "T..T..#___#.............#####.T..~~~.T.T",
+  "T.....#___#.T...........#___#....~~~...T",
+  "T.....##:##.............#___#....~~~...T",
+  "T.......:...............##:##....~~~...T",
+  "T.......:.....T...........:..T...~~~...T",
+  "T...T...:.................:....T.~~~...T",
+  "T.......:...~~.:::::::::..:......~~~...T",
+  "T.......:...~~.:::::::::..:......~~~...T",
+  "T.......:......:::::::::..:......~~~...T",
+  "T::::::::::::::::::::::::::::::::===:::T",
+  "T::::::::::::::::::::::::::::::::===:::T",
+  "T.......:......:::::::::..:......~~~...T",
+  "T.......:......:::::::::..:......~~~...T",
+  "T.......:.................:......~~~...T",
+  "T.......:.................:......~~~...T",
+  "T.....##:##.............##:##....~~~...T",
+  "T.....#___#.............#___#....~~~...T",
+  "T.....#___#..T..........#___#....~~~...T",
+  "T.....#####.............#####....~~~...T",
+  "T.............T...............T..~~~...T",
+  "T..T.............................~~~...T",
+  "T...........T................T...~~~T..T",
+  "T................................~~~...T",
+  "T.T...........................T..~~~.T.T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+]
+spawn = [20, 15]
+[maps.legend]
+"." = "grass"
+"," = "dark_grass"
+":" = "path"
+"~" = "water"
+"T" = "tree"
+"R" = "rock"
+"#" = "wall"
+"_" = "floor"
+"=" = "bridge"
+[[maps.npcs]]
+id = "npc.cen_po"
+name = "岑婆婆"
+pos = [17, 13]
+[[maps.npcs]]
+id = "npc.village_head"
+name = "村长·石伯"
+pos = [23, 13]
+[[maps.npcs]]
+id = "npc.blacksmith"
+name = "铁匠·老秦"
+pos = [9, 19]
+[[maps.npcs]]
+id = "npc.herbalist"
+name = "药童·阿芷"
+pos = [25, 19]
+[[maps.npcs]]
+id = "npc.peddler"
+name = "货郎·周"
+pos = [18, 16]
+[[maps.npcs]]
+id = "npc.child"
+name = "孩童·小满"
+pos = [22, 16]
+[[maps.interactables]]
+id = "board.shidengdu.bounty"
+kind = "bounty_board"
+label = "悬赏板"
+pos = [21, 12]
+text = "石灯渡悬赏板，墨迹未干的榜文在风里轻响。"
+[[maps.interactables]]
+id = "portal.shidengdu.heifenglin"
+kind = "portal"
+label = "通往黑风林"
+pos = [37, 14]
+target_map = "map.heifenglin"
+target_pos = [3, 20]
+text = "渡过石桥，便是黑风林。"
+
+[[maps]]
+id = "map.heifenglin"
+name = "黑风林"
+desc = "妖兽盘踞的密林，越往深处妖气越重。黑风狼王盘踞在林东空地。"
+width = 56
+height = 44
+tile_size_px = 32
+tiles = [
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,R,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,R,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTT,,R,,,,,,,,,TTT,,,,,,,,R,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTT,,,,,,,,,,TT,,,,,R,,,,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTT,,,,,,,,,,TT,,,,,,,,,,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTT,,,,R,,,,,TT,,,,,,,,,,,,,,,,,,,,,,,,,,,T",
+  "T,,,,,,TTTTTTTTT,,,,,,,,,,TT,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
+  "T,,,,,,TTTTTTTTT,,,,,,,,,,TT,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
+  "T,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
+  "T,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
+  "T,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
+  "T,,,R,,TTTTTTTTT,,,,,,,,,,TT,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
+  "T,,,,,,TTTTTTTTT,,,,,,,,,,TT,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTT,,,,,,,,,,TT,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTT,,,,,,,R,,TT,,,,,,,,R,,,TTT,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTT,,,,,,,,,,TT,,,,,,,,,,,,TTT,,,,,,,,,R,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,R,TTT,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,TTT,,R,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,R,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+]
+spawn = [3, 20]
+[maps.legend]
+"." = "grass"
+"," = "dark_grass"
+":" = "path"
+"~" = "water"
+"T" = "tree"
+"R" = "rock"
+"#" = "wall"
+"_" = "floor"
+"=" = "bridge"
+[[maps.interactables]]
+id = "portal.heifenglin.shidengdu"
+kind = "portal"
+label = "返回石灯渡"
+pos = [2, 20]
+target_map = "map.shidengdu"
+target_pos = [36, 14]
+text = "沿来路返回石灯渡。"
+[[maps.enemies]]
+id = 1001
+enemy = "enemy.wolf"
+pos = [19, 18]
+[[maps.enemies]]
+id = 1002
+enemy = "enemy.wolf"
+pos = [22, 21]
+[[maps.enemies]]
+id = 1003
+enemy = "enemy.wolf"
+pos = [20, 24]
+[[maps.enemies]]
+id = 1004
+enemy = "enemy.wolf"
+pos = [17, 16]
+[[maps.enemies]]
+id = 1005
+enemy = "enemy.wolf"
+pos = [24, 16]
+[[maps.enemies]]
+id = 1006
+enemy = "enemy.wolf"
+pos = [23, 24]
+[[maps.enemies]]
+id = 1007
+enemy = "enemy.wolf"
+pos = [46, 14]
+[[maps.enemies]]
+id = 1008
+enemy = "enemy.wolf"
+pos = [45, 22]
+[[maps.enemies]]
+id = 1101
+enemy = "enemy.vine"
+pos = [31, 14]
+[[maps.enemies]]
+id = 1102
+enemy = "enemy.vine"
+pos = [34, 23]
+[[maps.enemies]]
+id = 1103
+enemy = "enemy.vine"
+pos = [37, 17]
+[[maps.enemies]]
+id = 1201
+enemy = "enemy.shade"
+pos = [16, 25]
+[[maps.enemies]]
+id = 1202
+enemy = "enemy.shade"
+pos = [29, 27]
+[[maps.enemies]]
+id = 1203
+enemy = "enemy.shade"
+pos = [41, 14]
+[[maps.enemies]]
+id = 2001
+enemy = "enemy.boss.wolf_king"
+pos = [48, 18]

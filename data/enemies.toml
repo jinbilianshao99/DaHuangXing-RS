@@ -1,0 +1,172 @@
+schema_version = 1
+
+[[enemies]]
+id = "enemy.wolf"
+name = "黑风狼"
+desc = "成群游荡于黑风林的妖狼，近身撕咬。"
+kind = "melee"
+element = "earth"
+max_hp = 80
+attack = 14
+defense = 5
+move_speed = 42
+radius = 320
+aggro_radius = 7000
+attack_range = 1300
+attack_cooldown_ticks = 90
+windup_ticks = 18
+recovery_ticks = 10
+damage_multiplier_bp = 10000
+copper = 12
+sprite = "wolf"
+
+[[enemies.loot]]
+item = "item.wolf_pelt"
+min = 1
+max = 1
+chance_bp = 6000
+
+[[enemies.loot]]
+item = "item.cloth_shoes"
+min = 1
+max = 1
+chance_bp = 3500
+
+[[enemies]]
+id = "enemy.vine"
+name = "毒藤妖"
+desc = "扎根林间的妖藤，远远喷吐毒雾。"
+kind = "ranged"
+element = "wood"
+max_hp = 60
+attack = 12
+defense = 2
+move_speed = 26
+radius = 300
+aggro_radius = 9000
+attack_range = 6000
+attack_cooldown_ticks = 120
+windup_ticks = 24
+recovery_ticks = 12
+damage_multiplier_bp = 10000
+projectile_speed = 150
+projectile_lifetime_ticks = 50
+projectile_radius = 250
+keep_distance = 4500
+copper = 10
+sprite = "vine"
+
+[enemies.status]
+kind = "poison"
+chance_bp = 8000
+damage_per_sec = 4
+duration_ticks = 240
+
+[[enemies.loot]]
+item = "item.spirit_herb"
+min = 1
+max = 1
+chance_bp = 6000
+
+[[enemies.loot]]
+item = "item.cloth_robe"
+min = 1
+max = 1
+chance_bp = 10000
+
+[[enemies]]
+id = "enemy.shade"
+name = "影魅"
+desc = "潜伏暗处的幽影，靠近后骤然扑出。"
+kind = "ambusher"
+element = "water"
+max_hp = 70
+attack = 20
+defense = 3
+move_speed = 55
+radius = 300
+aggro_radius = 8000
+attack_range = 1300
+attack_cooldown_ticks = 80
+windup_ticks = 14
+recovery_ticks = 10
+damage_multiplier_bp = 11000
+ambush_radius = 3500
+copper = 14
+sprite = "shade"
+
+[[enemies.loot]]
+item = "item.shade_dust"
+min = 1
+max = 1
+chance_bp = 5000
+
+[[enemies.loot]]
+item = "item.ward_charm"
+min = 1
+max = 1
+chance_bp = 10000
+
+[[enemies]]
+id = "enemy.boss.wolf_king"
+name = "黑风狼王"
+desc = "盘踞黑风林深处的狼王，半血后狂暴，会蓄力扑击与震地。"
+kind = "boss"
+element = "earth"
+max_hp = 700
+attack = 26
+defense = 12
+move_speed = 40
+radius = 480
+aggro_radius = 9000
+attack_range = 1800
+attack_cooldown_ticks = 90
+windup_ticks = 20
+recovery_ticks = 14
+damage_multiplier_bp = 11000
+copper = 120
+karma_reward = 30
+boss_phase2_hp_bp = 5000
+sprite = "wolf_king"
+
+[enemies.boss_slam]
+cooldown_ticks = 240
+windup_ticks = 45
+radius = 2600
+damage_multiplier_bp = 14000
+
+[enemies.boss_charge]
+cooldown_ticks = 300
+windup_ticks = 25
+speed = 110
+max_ticks = 40
+damage_multiplier_bp = 12000
+
+[enemies.boss_summon]
+hp_bp = 5000
+enemy = "enemy.wolf"
+count = 2
+
+[[enemies.loot]]
+item = "item.wolf_king_core"
+min = 1
+max = 1
+chance_bp = 10000
+
+[[enemies.loot]]
+item = "item.wolf_pelt"
+min = 2
+max = 3
+chance_bp = 10000
+
+[[enemies.loot]]
+item = "item.iron_armor"
+min = 1
+max = 1
+chance_bp = 10000
+
+[[enemies.loot]]
+item = "item.iron_helm"
+min = 1
+max = 1
+chance_bp = 10000

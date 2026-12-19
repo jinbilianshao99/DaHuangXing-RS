@@ -1,0 +1,17 @@
+[package]
+name = "dhx-godot"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+dhx-model.workspace = true
+dhx-content.workspace = true
+dhx-sim.workspace = true
+dhx-save.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+godot.workspace = true

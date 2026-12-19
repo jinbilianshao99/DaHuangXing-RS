@@ -1,0 +1,24 @@
+{
+  "seed": 2026,
+  "profile": {
+    "name": "林青",
+    "origin": "cultivation_clan",
+    "age": 18,
+    "spiritual_root": {
+      "kind": "single",
+      "element": "wood"
+    },
+    "attributes": {
+      "constitution": 60,
+      "comprehension": 50,
+      "luck": 50,
+      "spirit_sense": 50,
+      "charisma": 50
+    }
+  },
+  "expected_hash": "97d038129db1b67439085c8e35a3e29632c1b88c888c5ae968ba34537778191b",
+  "expected_karma": 30,
+  "expected_copper": 484,
+  "expected_ticks": 6356,
+  "note": "M1 acceptance replay: 标准验收角色（林青/修仙世家/18/木灵根/根骨60其余50），seed 2026；由 dhx simulate 产出后整理为回放 fixture。"
+}

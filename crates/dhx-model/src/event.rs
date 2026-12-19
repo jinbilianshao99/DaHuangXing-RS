@@ -1,0 +1,137 @@
+//! Domain events describe facts that already happened. The UI consumes them for
+//! damage numbers, toasts and animations; it can never fabricate them.
+
+use serde::{Deserialize, Serialize};
+
+use crate::command::EquipSlot;
+use crate::geometry::Pos;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DomainEvent {
+    pub event_id: u64,
+    pub tick: u64,
+    pub world_minute: u64,
+    #[serde(flatten)]
+    pub kind: EventKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum EventKind {
+    Damage {
+        source: u64,
+        target: u64,
+        amount: i32,
+        absorbed: i32,
+        crit: bool,
+        element: Option<String>,
+    },
+    Heal {
+        target: u64,
+        amount: i32,
+    },
+    Death {
+        entity: u64,
+        def_id: String,
+        name: String,
+        is_boss: bool,
+    },
+    LootDropped {
+        drop: u64,
+        item: String,
+        name: String,
+        quantity: u32,
+        pos: Pos,
+    },
+    CopperGained {
+        amount: u32,
+        total: u32,
+    },
+    ItemPicked {
+        item: String,
+        name: String,
+        quantity: u32,
+    },
+    ItemEquipped {
+        slot: EquipSlot,
+        item: String,
+        name: String,
+    },
+    ItemUnequipped {
+        slot: EquipSlot,
+    },
+    ItemUsed {
+        item: String,
+        name: String,
+    },
+    SkillCast {
+        caster: u64,
+        skill: String,
+        name: String,
+    },
+    ShieldBroken {
+        target: u64,
+    },
+    StatusApplied {
+        target: u64,
+        status: String,
+    },
+    QuestAccepted {
+        quest: String,
+        name: String,
+    },
+    QuestCompleted {
+        quest: String,
+        name: String,
+    },
+    QuestClaimed {
+        quest: String,
+        name: String,
+        reward: String,
+    },
+    KarmaGained {
+        amount: i32,
+        reason: String,
+        total: i32,
+    },
+    SinGained {
+        amount: i32,
+        reason: String,
+        total: i32,
+    },
+    MapChanged {
+        map: String,
+        name: String,
+    },
+    Interacted {
+        target_kind: String,
+        target: String,
+        text: String,
+    },
+    PlayerDied {
+        reason: String,
+    },
+    PlayerRespawned {
+        map: String,
+    },
+    BossPhase {
+        entity: u64,
+        phase: u8,
+    },
+    /// A telegraphed danger zone appeared (rendered as a warning circle).
+    Telegraph {
+        entity: u64,
+        shape: String,
+        pos: Pos,
+        radius: i32,
+        ticks: u32,
+    },
+    Toast {
+        text: String,
+        level: String,
+    },
+    Error {
+        code: String,
+        message: String,
+    },
+}
