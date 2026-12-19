@@ -1,6 +1,6 @@
 # 凡人问仙录·大荒行（DaHuangXing-RS）
 
-> 2D 俯视角实时动作 RPG + 沙盒修仙模拟（单机离线）。当前版本 **0.1.0**，里程碑 **M1：首个可玩垂直切片**。
+> 2D 俯视角实时动作 RPG + 沙盒修仙模拟（单机离线）。当前版本 **0.2.0**，里程碑 **M3：修炼与突破**（在 M1 首个可玩垂直切片之上迭代）。
 > 设计总纲见 `DaHuangXing-RS-Design-v2.0.md`；实现事实见 `docs/`。
 
 ## 软件简介
@@ -19,6 +19,7 @@
 - **掉落与装备**：12 件装备模板（主武器/衣甲/头部/鞋履/饰品两槽）、2 种消耗品、4 种材料；30 格背包；穿脱实时更新派生属性；满包不销毁物品。
 - **悬赏与因果**：接榜（需在悬赏板前）→ 击败目标 → 领奖（幂等，需在板前）；功德账本与事件；死亡损失 10% 铜钱并回村半血复活。
 - **地图**：石灯渡 40×30（村落、石桥、传送点、悬赏板、6 位 NPC）、黑风林 56×44（14 个敌人含首领）；圆-格碰撞、子步进防穿透、沿墙滑动。
+- **修炼与突破（M3）**：打坐（Z）或修炼面板（C）每秒按环境倍率获得修为；闭关（1/7/30/90 日）批量推进世界时间并按日结算修为（修为圆满可冲关、寿元耗尽或身死时提前结束）；境界 凡人→炼气一至九层→筑基/结丹/元婴/化神（前·中·后·圆满），小境界自动精进，大境界在修炼面板「冲关！」（成功率=基础+灵根+悟性+气运+场地，失败损失修为/寿元/气血并计入历史，耗时 14 日）；寿元按境界基础值+增减账本计算，闭关/冲关推进年龄，寿元将尽提示、寿尽坐化；修炼环境：石灯渡·老槐树下（静室 ×1.5）、黑风林·古灵脉（×2.5）。
 - **存档**：三槽；`manifest + generations + blake3 校验`；保留最近两代；最新代损坏自动回退上一代；拒绝覆盖损坏档。
 - **CLI**：`dhx validate / simulate / replay / inspect-save`。
 - **UI**：主菜单、建角、世界+HUD、行囊/装备、悬赏、NPC 对话、存读档、暂停、结算；宣纸墨色+玉/古铜主题；危险预警用形状+文字+颜色。
@@ -77,13 +78,13 @@ cargo build --workspace --release --locked
 
 ## 下载与安装（v0.1.0 发行包）
 
-GitHub Release 页面 <https://github.com/jinbilianshao99/DaHuangXing-RS/releases/tag/v0.1.0> 提供：
+GitHub Release 页面 <https://github.com/jinbilianshao99/DaHuangXing-RS/releases/tag/v0.2.0> 提供（上一版 `v0.1.0` 仍保留）：
 
 | 平台 | 文件 | 说明 |
 |---|---|---|
-| Windows x86_64 | `DaHuangXing-RS-v0.1.0-windows-x86_64-setup.exe` | NSIS 安装向导，**可选择安装目录**（默认 `%LOCALAPPDATA%\Programs\DaHuangXing-RS`），创建快捷方式与卸载程序，无需管理员权限 |
-| Linux x86_64 | `DaHuangXing-RS-v0.1.0-linux-x86_64-installer.sh` | 自解压安装器：交互式询问目录或 `--dir <目录> --yes`（默认 `~/.local/share/DaHuangXing-RS`），创建桌面项与 `~/.local/bin/dahuangxing-rs` |
-| Linux 免安装 | `DaHuangXing-RS-v0.1.0-linux-x86_64.tar.gz` | 解压后运行 `DaHuangXing-RS/DaHuangXing-RS.x86_64` |
+| Windows x86_64 | `DaHuangXing-RS-v0.2.0-windows-x86_64-setup.exe` | NSIS 安装向导，**可选择安装目录**（默认 `%LOCALAPPDATA%\Programs\DaHuangXing-RS`），创建快捷方式与卸载程序，无需管理员权限 |
+| Linux x86_64 | `DaHuangXing-RS-v0.2.0-linux-x86_64-installer.sh` | 自解压安装器：交互式询问目录或 `--dir <目录> --yes`（默认 `~/.local/share/DaHuangXing-RS`），创建桌面项与 `~/.local/bin/dahuangxing-rs` |
+| Linux 免安装 | `DaHuangXing-RS-v0.2.0-linux-x86_64.tar.gz` | 解压后运行 `DaHuangXing-RS/DaHuangXing-RS.x86_64` |
 | 校验 | `SHA256SUMS.txt` | SHA-256 校验值 |
 
 Web（Wasm）与 macOS 包本版不提供。安装细节、构建步骤与验证记录见 `docs/RELEASE.md`。
@@ -104,6 +105,7 @@ Web（Wasm）与 macOS 包本版不提供。安装细节、构建步骤与验证
 5. 拾取掉落的装备：按 **I** 打开行囊 → 点「装备」；消耗品点「使用」（或在安全处按 Z 打坐回血回灵）。
 6. 击败黑风狼王获得 30 功德、任务完成 → 原路返回石灯渡悬赏板按 G → 点「领取奖赏」。
 7. 按 **K** 打开存读档面板 → 槽位 1「保存」；Esc 暂停 →「返回主菜单」→「读取存档」→ 槽位 1「读取」即可恢复。
+8. 按 **C** 打开修炼面板：点「闭关 90 日」积攒修为（小境界自动精进），炼气九层圆满后点「冲关！」突破筑基。
 
 ## 操作键位
 
@@ -122,6 +124,7 @@ Web（Wasm）与 macOS 包本版不提供。安装细节、构建步骤与验证
 | I | 行囊与装备面板 |
 | M | 悬赏面板 |
 | K | 存读档面板 |
+| C | 修炼面板（打坐 / 闭关 / 冲关） |
 | Esc | 关闭面板 / 暂停菜单（暂停冻结模拟） |
 
 面板打开时世界继续运行但角色输入被屏蔽；暂停菜单冻结模拟。按键在 `godot/scripts/main.gd` 运行时注册为 `dhx_move_*`、`dhx_attack`、`dhx_defend` 动作，其余在 `game.gd` 的 `_unhandled_input` 处理（键位重绑界面未实现）。
@@ -141,7 +144,7 @@ cargo run -p dhx-cli -- inspect-save --root artifacts/sim-saves --slot 1
 
 ## 配置说明
 
-- **内容定义** `data/*.toml`（权威来源；`godot/data/` 是副本，改完需 `sync_data.ps1`）：`skills.toml`（5）、`items.toml`（18）、`enemies.toml`（4）、`quests.toml`（1）、`maps.toml`（2，由 `scripts/gen_maps.py` 生成并自检可达性）。每个文件 `schema_version = 1`，未知字段会被拒绝；改动会改变 `content_digest`，旧存档读档会被拒绝（当前无迁移）。
+- **内容定义** `data/*.toml`（权威来源；`godot/data/` 是副本，改完需 `sync_data.ps1`）：`skills.toml`（5）、`items.toml`（19，含下品灵石）、`enemies.toml`（4）、`quests.toml`（1）、`maps.toml`（2，由 `scripts/gen_maps.py` 生成并自检可达性）、`cultivation.toml`（修炼/突破阈值、成功率、寿元、静室与灵脉）。每个文件 `schema_version = 1`，未知字段会被拒绝；改动会改变 `content_digest`，旧存档读档会被拒绝（当前无迁移）。
 - **地图**：`maps.toml` 的 `tiles` 为字符网格，`legend` 映射到 `grass/dark_grass/path/water/tree/rock/wall/floor/bridge`；`water/tree/rock/wall` 阻挡。修改地图请改 `scripts/gen_maps.py` 后重跑，避免手写错位。
 - **存档**：Godot 侧 `user://saves/slots/slot_<1..3>/{manifest.json, manifest.prev.json, generations/<gen>/world.json}`（Windows 位于 `%APPDATA%\Godot\app_userdata\凡人问仙录·大荒行\saves`）。CLI 用 `--root` 指定。
 - **桥接协议**：`docs/BRIDGE.md`（方法、命令、视图、事件字段）。
@@ -171,6 +174,6 @@ tools\godot\Godot_v4.7.2-stable_win64_console.exe --path godot --script res://te
 2. **平台**：仅 Windows x86_64 实机验证；Linux 构建、Web（Wasm）试玩未验证（设计稿 §11.1 的 Web 探针未做）。
 3. **素材许可（重要）**：`godot/assets/third_party/pixel-srpg-forge/dungeon/` 为 Pixel_Poem《2D Pixel Dungeon Asset Pack》，**禁止再分发/转售**，仅可作本地原型占位；已写入 `.gitignore` 不入库，**公开仓库或发行前必须移除或替换**。`monster/` 为 Pixel Frog《Pixel Adventure》（CC0 1.0，已入库）。详见 `docs/ASSETS.md` 与 ADR-012。当前 UI 以程序化绘制为主，像素贴图仅作原型；代码不依赖 `dungeon/`。
 4. **旧版迁移**：未取得旧 Godot 项目源码与存档，设计稿 §0.2 的 R0–R3 未执行。
-5. **存档迁移**：仅 schema 1，无旧档升级路径；内容 digest 变化会使旧档不可读（显式拒绝而非静默错读）。
+5. **存档迁移**：当前 `save_schema = 2`（新增 `cultivation`、`spirit_stones` 字段），但无旧档升级路径；内容 digest 变化会使旧档不可读（显式拒绝而非静默错读）。v0.1.0 旧档请开新档。
 6. **性能**：未做基准/压测；M1 世界规模小（2 地图、14 敌人）。
 7. **验证口径**：`cargo build --release` 通过不等于 Linux 可用；`dhx simulate` 的脚本玩家与实机 E2E 是两条独立路径，均在本机 Windows 上实测。

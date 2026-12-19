@@ -1,4 +1,4 @@
-# 构建发行包：Godot 导出（Windows/Linux）→ 组装 → NSIS 安装包 / Linux 安装器 → SHA256。
+﻿# 构建发行包：Godot 导出（Windows/Linux）→ 组装 → NSIS 安装包 / Linux 安装器 → SHA256。
 # 前置：
 #   tools/godot/Godot_v4.7.2-stable_win64_console.exe      （便携版 Godot）
 #   %APPDATA%\Godot\export_templates\4.7.2.stable\         （windows_release_x86_64.exe / linux_release.x86_64）
@@ -40,6 +40,9 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Linux export failed" }
     }
 
+    Copy-Item (Join-Path $root "data\*.toml") (Join-Path $root "dist\windows\data") -Force
+    Copy-Item (Join-Path $root "data\*.toml") (Join-Path $root "dist\linux\data") -Force
+
     Write-Host "== packaging installers =="
     python (Join-Path $PSScriptRoot "package_release.py")
     if ($LASTEXITCODE -ne 0) { throw "package_release.py failed" }
@@ -48,7 +51,8 @@ try {
     $winSelf = & (Join-Path $root "dist\windows\DaHuangXing-RS.exe") --headless -- --selftest 2>&1 | Out-String
     if ($winSelf -notmatch "DHX_SELFTEST_OK") { throw "Windows exported build selftest failed: $winSelf" }
     Write-Host "  Windows exported selftest OK"
-    wsl -d Ubuntu-24.04 -- bash -lc "cd /mnt/e/Code/rust/DaHuangXing-RS/dist/linux && chmod +x DaHuangXing-RS.x86_64 && ./DaHuangXing-RS.x86_64 --headless -- --selftest" | Out-String | ForEach-Object { if ($_ -notmatch "DHX_SELFTEST_OK") { throw "Linux exported build selftest failed: $_" } }
+    $linSelf = wsl -d Ubuntu-24.04 -- bash -lc "cd /mnt/e/Code/rust/DaHuangXing-RS/dist/linux && chmod +x DaHuangXing-RS.x86_64 && ./DaHuangXing-RS.x86_64 --headless -- --selftest" | Out-String
+    if ($linSelf -notmatch "DHX_SELFTEST_OK") { throw "Linux exported build selftest failed: $linSelf" }
     Write-Host "  Linux exported selftest OK"
     Write-Host "RELEASE ARTIFACTS READY in dist\release"
 } finally { Pop-Location }

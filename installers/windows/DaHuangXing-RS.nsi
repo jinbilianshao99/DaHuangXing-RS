@@ -7,12 +7,12 @@ Unicode true
   !define PAYLOAD_DIR "..\..\dist\stage\windows"
 !endif
 !ifndef OUTFILE
-  !define OUTFILE "..\..\dist\release\DaHuangXing-RS-v0.1.0-windows-x86_64-setup.exe"
+  !define OUTFILE "..\..\dist\release\DaHuangXing-RS-v0.2.0-windows-x86_64-setup.exe"
 !endif
 
 !define APP_NAME "凡人问仙录·大荒行"
 !define APP_ID "DaHuangXing-RS"
-!define APP_VERSION "0.1.0"
+!define APP_VERSION "0.2.0"
 !define APP_PUBLISHER "DaHuangXing-RS"
 !define APP_EXE "DaHuangXing-RS.exe"
 

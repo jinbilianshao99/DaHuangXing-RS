@@ -11,6 +11,7 @@ use dhx_content::ContentRegistry;
 use dhx_content::types::{EnemyKind, StatusKind, TileKind};
 use dhx_model::character::{Attributes, Origin, SpiritualRoot};
 use dhx_model::command::CommandEnvelope;
+use dhx_model::cultivation::Cultivation;
 use dhx_model::event::DomainEvent;
 use dhx_model::geometry::{Pos, Vec2};
 use dhx_model::realm::Realm;
@@ -250,6 +251,18 @@ pub struct PlayerData {
     pub statuses: Vec<StatusInstance>,
     pub aim: Vec2,
     pub facing: Vec2,
+    /// M3: cultivation state (realm/stage/points/lifespan/age).
+    pub cultivation: Cultivation,
+    /// M3: spirit stones [下品, 中品, 上品, 极品].
+    pub spirit_stones: [u32; 4],
+    /// M3: fractional cultivation accumulator in thousandths of a point.
+    pub cultivation_frac: i64,
+    /// M3: last tick on which cultivation was awarded while meditating.
+    pub last_cultivate_tick: u64,
+    /// M3: active retreat (闭关) request: days requested (0 = none).
+    pub retreat_days: u32,
+    /// M3: days already processed in the current retreat.
+    pub retreat_days_done: u32,
 }
 
 #[derive(Resource, Debug, Clone, Copy)]
@@ -270,6 +283,12 @@ pub struct QuestLog {
 #[derive(Resource, Debug, Default)]
 pub struct KarmaLog {
     pub ledger: Vec<KarmaEntry>,
+}
+
+/// M3: history of breakthrough attempts (persisted).
+#[derive(Resource, Debug, Default)]
+pub struct CultivationLog {
+    pub records: Vec<dhx_model::cultivation::BreakthroughRecord>,
 }
 
 #[derive(Resource, Debug, Default)]

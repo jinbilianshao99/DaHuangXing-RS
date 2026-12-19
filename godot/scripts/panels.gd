@@ -17,6 +17,9 @@ signal load_requested(slot: int)
 signal resume_requested
 signal return_to_menu_requested
 signal quit_requested
+signal meditate_requested(on: bool)
+signal retreat_requested(days: int)
+signal breakthrough_requested
 
 const SLOT_LABEL := {
 	"main_weapon": "主武器",
@@ -35,6 +38,7 @@ var _box: VBoxContainer
 var _msg_label: Label
 var _quest_sig := ""
 var _inv_sig := ""
+var _cult_sig := ""
 
 func _ready() -> void:
 	theme = DhxTheme.make_theme()
@@ -240,6 +244,10 @@ func refresh(view: Dictionary) -> void:
 		var sig := str(view.get("quests", [])) + "|" + str(view.get("flags", {}))
 		if sig != _quest_sig:
 			open_quests(view)
+	elif _kind == "cultivate":
+		var sig := str(view.get("player", {}).get("cultivation", {}))
+		if sig != _cult_sig:
+			open_cultivate(view)
 	elif _kind == "inventory":
 		var sig := str(view.get("inventory", [])) + "|" + str(view.get("equipment", [])) + "|" + str(view.get("player", {}).get("attack", 0))
 		if sig != _inv_sig:
@@ -454,6 +462,122 @@ func _on_accept_pressed(quest_id: String) -> void:
 
 func _on_claim_pressed(quest_id: String) -> void:
 	claim_quest.emit(quest_id)
+
+
+# ---------------------------------------------------------------------------
+# 修炼（M3）：修为进度、打坐、闭关、冲关
+# ---------------------------------------------------------------------------
+
+const RETREAT_OPTIONS := [1, 7, 30, 90]
+
+func open_cultivate(view: Dictionary) -> void:
+	var box := _reset("cultivate", 760.0)
+	_header(box, "修炼", "打坐或闭关积攒修为；小境界自动精进，大境界需冲关。")
+	_cult_sig = str(view.get("player", {}).get("cultivation", {}))
+	_render_cultivate(box, view)
+	_message_label(box)
+	_footer(box)
+
+func _render_cultivate(box: VBoxContainer, view: Dictionary) -> void:
+	var p: Dictionary = view.get("player", {})
+	var c: Dictionary = p.get("cultivation", {})
+	var stones: Array = p.get("spirit_stones", [0, 0, 0, 0])
+	var top := PanelContainer.new()
+	top.theme_type_variation = &"PaperPanel"
+	box.add_child(top)
+	var tbox := DhxTheme.vbox(6)
+	top.add_child(tbox)
+	var trow := DhxTheme.hbox(12)
+	tbox.add_child(trow)
+	var name_l := DhxTheme.paper_label(str(c.get("label", "凡人")), 34, DhxTheme.PAPER_INK)
+	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trow.add_child(name_l)
+	var realm_l := DhxTheme.paper_label("寿元 %d / %d 岁" % [int(c.get("age_years", 0)), int(c.get("lifespan_years", 80))], 16, DhxTheme.PAPER_INK_DIM)
+	trow.add_child(realm_l)
+	var bar := ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = 10000.0
+	bar.value = float(int(c.get("progress_bp", 0)))
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0.0, 22.0)
+	DhxTheme.apply_bar(bar, DhxTheme.JADE)
+	tbox.add_child(bar)
+	var pts := int(c.get("points", 0))
+	var th := int(c.get("threshold", 0))
+	var line := "修为 %d / %d（%.1f%%）　·　环境：%s ×%.2f" % [
+		pts / 1000, (th / 1000) if th > 0 else 0, float(int(c.get("progress_bp", 0))) / 100.0,
+		str(c.get("env_label", "—")), float(int(c.get("env_bp", 10000))) / 10000.0]
+	tbox.add_child(DhxTheme.paper_label(line, 15, DhxTheme.PAPER_INK_DIM))
+	var rate := int(c.get("rate_per_second", 0))
+	var rate_l := "打坐修炼速度：每秒 %.2f 修为" % (float(rate) / 1000.0)
+	if bool(c.get("is_full", false)):
+		if bool(c.get("needs_breakthrough", false)):
+			rate_l += "　·　修为圆满，可冲关！"
+		else:
+			rate_l += "　·　修为圆满（下一层自动精进）"
+	tbox.add_child(DhxTheme.paper_label(rate_l, 15, DhxTheme.JADE_DARK if bool(c.get("is_full", false)) else DhxTheme.PAPER_INK_DIM))
+	var stone_l := DhxTheme.paper_label("灵石：下品 %d · 中品 %d · 上品 %d · 极品 %d" % [int(stones[0]) if stones.size() > 0 else 0, int(stones[1]) if stones.size() > 1 else 0, int(stones[2]) if stones.size() > 2 else 0, int(stones[3]) if stones.size() > 3 else 0], 14, DhxTheme.PAPER_INK_DIM)
+	tbox.add_child(stone_l)
+
+	box.add_child(DhxTheme.label("打坐", 18, DhxTheme.GOLD))
+	var med_row := DhxTheme.hbox(10)
+	box.add_child(med_row)
+	var med_on := bool(p.get("meditating", false))
+	var med_btn := DhxTheme.button("停止打坐 (Z)" if med_on else "开始打坐 (Z)", "PaperButton" if med_on else "PrimaryButton", 160.0)
+	med_btn.pressed.connect(_on_meditate_pressed.bind(not med_on))
+	med_row.add_child(med_btn)
+	var med_hint := DhxTheme.label("打坐时每秒按环境倍率获得修为；移动/施法/格挡会打断。" if not med_on else "正在打坐，修为持续增长……", 14, DhxTheme.PAPER_DIM)
+	med_row.add_child(med_hint)
+
+	box.add_child(DhxTheme.label("闭关（批量推进世界时间：每日按打坐速度获得修为，世界照常运转）", 18, DhxTheme.GOLD))
+	var ret_row := DhxTheme.hbox(8)
+	box.add_child(ret_row)
+	for d in RETREAT_OPTIONS:
+		var b := DhxTheme.button("闭关 %d 日" % d, "PaperButton")
+		b.name = "RetreatDays%d" % d
+		b.pressed.connect(_on_retreat_pressed.bind(d))
+		ret_row.add_child(b)
+	box.add_child(DhxTheme.label("闭关在修为圆满需冲关、寿元耗尽或身死时提前结束。", 13, DhxTheme.MUTED))
+
+	box.add_child(DhxTheme.label("冲关（大境界突破）", 18, DhxTheme.GOLD))
+	var ch_row := DhxTheme.hbox(10)
+	box.add_child(ch_row)
+	var ch := int(c.get("breakthrough_chance_bp", 0))
+	var can := bool(c.get("can_breakthrough", false))
+	var info := "成功率 %.1f%%　·　耗时 %d 日" % [float(ch) / 100.0, int(c.get("breakthrough_days", 14))]
+	if c.get("breakthrough_material", null) != null:
+		info += "　·　需材料：%s（持有 %d）" % [str(c.get("breakthrough_material_name", "")), int(c.get("breakthrough_material_owned", 0))]
+	var info_l := DhxTheme.label(info, 15, DhxTheme.PAPER if can else DhxTheme.PAPER_DIM)
+	info_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ch_row.add_child(info_l)
+	var ch_btn := DhxTheme.button("冲关！", "PrimaryButton", 120.0)
+	ch_btn.name = "BreakthroughButton"
+	ch_btn.disabled = not can
+	ch_btn.pressed.connect(_on_breakthrough_pressed)
+	ch_row.add_child(ch_btn)
+	var block: Variant = c.get("block_reason", null)
+	if block != null and str(block) != "":
+		box.add_child(DhxTheme.label(str(block), 14, DhxTheme.CINNABAR))
+	elif not bool(c.get("is_full", false)):
+		box.add_child(DhxTheme.label("修为未圆满：打坐或闭关积累修为。", 14, DhxTheme.MUTED))
+	elif not bool(c.get("needs_breakthrough", false)):
+		box.add_child(DhxTheme.label("当前为小境界：修为圆满后自动精进，无需冲关。", 14, DhxTheme.MUTED))
+	else:
+		box.add_child(DhxTheme.label("冲关失败将损失修为与寿元，并消耗冲关耗时。", 14, DhxTheme.MUTED))
+
+func _on_meditate_pressed(on: bool) -> void:
+	meditate_requested.emit(on)
+
+func _on_retreat_pressed(days: int) -> void:
+	retreat_requested.emit(days)
+
+func _on_breakthrough_pressed() -> void:
+	breakthrough_requested.emit()
+
+func notify_cultivation(msg: String, ok: bool) -> void:
+	if _kind != "cultivate":
+		return
+	_set_message(msg, ok)
 
 # ---------------------------------------------------------------------------
 # 对话

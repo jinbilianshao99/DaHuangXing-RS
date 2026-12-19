@@ -29,6 +29,8 @@ fn sample(tick: u64, copper: u32) -> SaveData {
             },
             attributes: Attributes::balanced(),
             realm: Realm::Mortal,
+            cultivation: Some(dhx_model::cultivation::Cultivation::new(18)),
+            spirit_stones: [0; 4],
             copper,
             karma: 30,
             sin: 0,

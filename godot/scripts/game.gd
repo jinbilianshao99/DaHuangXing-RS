@@ -45,6 +45,7 @@ var _aim_timer := 0.0
 var _last_revision := -1
 var _last_map := ""
 var _settlement_opened := false
+var _retreating := false
 ## 最近一次鼠标位置（来自 InputEventMouseMotion.position），瞄准与准星都基于它，
 ## 不依赖 Viewport 缓存的鼠标位置，输入事件注入与真实鼠标行为一致。
 var _mouse_pos := Vector2(640.0, 360.0)
@@ -115,6 +116,9 @@ func _connect_panels() -> void:
 	_panels.equip_item.connect(_on_equip_item)
 	_panels.unequip_slot.connect(_on_unequip_slot)
 	_panels.use_item.connect(_on_use_item)
+	_panels.meditate_requested.connect(_on_meditate_pressed)
+	_panels.retreat_requested.connect(_on_retreat_pressed)
+	_panels.breakthrough_requested.connect(_on_breakthrough_pressed)
 	_panels.resume_requested.connect(_on_resume_requested)
 	_panels.return_to_menu_requested.connect(_on_return_to_menu)
 	_panels.quit_requested.connect(_on_quit)
@@ -162,6 +166,30 @@ func _on_load_requested(slot: int) -> void:
 		show_toast("最新一代存档损坏，已自动回退到上一代存档。", "warn")
 	else:
 		show_toast("已读取槽位 %d 的存档。" % slot, "good")
+
+func _on_meditate_pressed(on: bool) -> void:
+	_meditating = on
+	_submit({"type": "meditate", "on": on})
+	_after_panel_action("已开始打坐。" if on else "已停止打坐。")
+
+func _on_retreat_pressed(days: int) -> void:
+	_retreating = true
+	_submit({"type": "advance_world", "days": days})
+	_after_panel_action("闭关 %d 日……" % days)
+	_retreating = false
+
+func _on_breakthrough_pressed() -> void:
+	_submit({"type": "breakthrough"})
+	_after_panel_action("冲关……")
+
+## 面板操作后立即推进若干帧并刷新视图，使面板内状态（如修为进度、冲关结果）即时可见。
+func _after_panel_action(_msg: String) -> void:
+	for i in 3:
+		if not paused:
+			session.step(1.0 / 60.0)
+	_pump()
+	if _panels.is_open() and _panels.current_kind() == "cultivate":
+		_panels.open_cultivate(view)
 
 func _on_accept_quest(quest_id: String) -> void:
 	_submit({"type": "accept_quest", "quest": quest_id})
@@ -262,6 +290,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_toggle_panel("quests")
 			KEY_K:
 				_toggle_panel("save")
+			KEY_C:
+				_toggle_panel("cultivate")
 			KEY_Z:
 				_toggle_meditate()
 			KEY_G:
@@ -318,6 +348,8 @@ func _toggle_panel(kind: String) -> void:
 			_panels.open_quests(view)
 		"save":
 			_panels.open_save()
+		"cultivate":
+			_panels.open_cultivate(view)
 
 func _toggle_meditate() -> void:
 	if not _world_input_allowed():
@@ -428,6 +460,25 @@ func _handle_event(ev: Dictionary) -> void:
 			show_toast("你重伤昏迷，被村民抬回了石灯渡。", "warn")
 		"player_respawned":
 			_world.reset_transients()
+		"realm_advanced":
+			show_toast("境界精进：%s → %s" % [str(ev.get("from", "")), str(ev.get("to", ""))], "good")
+		"breakthrough_failed":
+			show_toast("冲关失败：损失修为 %d 点、寿元 %d 年" % [int(ev.get("points_lost", 0)) / 1000, int(ev.get("lifespan_lost_years", 0))], "warn")
+		"retreat_finished":
+			var done := int(ev.get("days_done", 0))
+			var asked := int(ev.get("days_requested", 0))
+			var why := str(ev.get("reason", ""))
+			if _retreating:
+				# 面板动作内已由模拟 toast 提示，避免重复。
+				pass
+			elif why == "breakthrough_ready":
+				show_toast("闭关 %d 日：修为圆满，可冲关！" % done, "good")
+			elif why == "lifespan":
+				show_toast("闭关 %d 日：寿元已尽。" % done, "warn")
+			else:
+				show_toast("闭关 %d / %d 日结束。" % [done, asked], "info")
+		"lifespan_warning":
+			show_toast("寿元将尽：仅余 %d 年，速寻突破之法！" % int(ev.get("remaining_years", 0)), "warn")
 		"toast":
 			show_toast(str(ev.get("text", "")), str(ev.get("level", "info")))
 		"error":
@@ -496,7 +547,13 @@ func _ev_error(ev: Dictionary) -> void:
 		error_log.pop_front()
 	if code == "on_cooldown" or code == "busy":
 		return
+	if _panels.is_open() and _panels.current_kind() == "cultivate":
+		_panels.notify_cultivation(msg, false)
 	show_toast(msg, "warn")
+
+func _ev_error_debug() -> String:
+	return str(error_log)
+
 
 # ---------------------------------------------------------------------------
 # 坐标与查找

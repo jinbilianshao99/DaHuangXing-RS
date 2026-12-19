@@ -140,6 +140,7 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
         defending,
         meditating,
         statuses,
+        spirit_stones,
     ) = {
         let pd = world.resource::<PlayerData>();
         (
@@ -149,8 +150,8 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
             pd.age,
             pd.spiritual_root.clone(),
             pd.spiritual_root.label_zh(),
-            pd.realm.id().to_string(),
-            pd.realm.label_zh().to_string(),
+            pd.cultivation.realm.id().to_string(),
+            pd.cultivation.label(),
             pd.attributes,
             pd.copper,
             pd.karma,
@@ -163,7 +164,89 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
             pd.defending,
             pd.meditating,
             pd.statuses.clone(),
+            pd.spirit_stones,
         )
+    };
+
+    // ---- M3 cultivation view ----
+    let cultivation_view: CultivationView = {
+        let reg = world.resource::<RegistryRes>().0.clone();
+        let rules = reg.cultivation().clone();
+        let pd = world.resource::<PlayerData>();
+        let env = crate::cultivation::env_at(world, &map_id, pos);
+        let cult = pd.cultivation.clone();
+        let th = crate::cultivation::threshold_of(&rules, cult.realm, cult.stage);
+        let progress_bp: i32 = if th == 0 || th == u64::MAX {
+            10_000
+        } else {
+            (cult.points.max(0) * 10_000 / (th as i64)).clamp(0, 10_000) as i32
+        };
+        let rate = crate::cultivation::rate_per_second(&rules, pd, &env, pd.meditating);
+        let chance = if cult.needs_breakthrough() {
+            crate::cultivation::breakthrough_chance(&rules, pd, &env)
+        } else {
+            0
+        };
+        let life = crate::cultivation::cult_lifespan(&rules, &cult);
+        let remaining = life.saturating_sub(cult.age_years);
+        let (mat_id, mat_name, mat_owned) = match &rules.breakthrough_material {
+            Some(id) => {
+                let owned: u32 = pd
+                    .inventory
+                    .iter()
+                    .filter(|i| &i.def_id == id)
+                    .map(|i| i.quantity)
+                    .sum();
+                (
+                    Some(id.clone()),
+                    reg.item(id).map(|d| d.name.clone()),
+                    owned,
+                )
+            }
+            None => (None, None, 0),
+        };
+        let mut block_reason: Option<String> = None;
+        if cult.is_full() {
+            if !cult.needs_breakthrough() {
+                block_reason = Some("当前为小境界，修为圆满后自动精进".to_string());
+            } else if mat_id.is_some() && mat_owned == 0 {
+                block_reason = Some(format!(
+                    "缺少冲关材料：{}",
+                    mat_name.clone().unwrap_or_default()
+                ));
+            }
+        }
+        CultivationView {
+            realm: cult.realm.id().to_string(),
+            realm_label: cult.realm.label_zh().to_string(),
+            stage: format!("{:?}", cult.stage),
+            stage_label: cult.stage.label_zh(),
+            label: cult.label(),
+            points: cult.points,
+            threshold: if th == u64::MAX { 0 } else { th },
+            progress_bp,
+            is_full: cult.is_full(),
+            needs_breakthrough: cult.needs_breakthrough(),
+            env_bp: env.env_bp,
+            env_label: env.label.clone(),
+            rate_per_second: rate,
+            age_years: cult.age_years,
+            age_minutes: cult.age_minutes,
+            lifespan_years: life,
+            remaining_years: remaining,
+            can_breakthrough: cult.is_full()
+                && cult.needs_breakthrough()
+                && block_reason.is_none()
+                && vitals.hp > 0,
+            block_reason,
+            breakthrough_chance_bp: chance,
+            breakthrough_material: mat_id,
+            breakthrough_material_name: mat_name,
+            breakthrough_material_owned: mat_owned,
+            breakthrough_days: rules.breakthrough_days,
+            retreat_days_requested: pd.retreat_days,
+            retreat_active: pd.retreat_days > 0,
+        }
     };
 
     let player = PlayerView {
@@ -176,6 +259,8 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
         spiritual_root_label: root_label,
         realm,
         realm_label,
+        cultivation: cultivation_view,
+        spirit_stones,
         attributes: attrs,
         hp: vitals.hp,
         max_hp: vitals.max_hp,

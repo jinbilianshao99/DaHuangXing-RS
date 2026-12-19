@@ -40,6 +40,12 @@ pub struct PlayerView {
     pub spiritual_root_label: String,
     pub realm: String,
     pub realm_label: String,
+    /// Cultivation detail for the HUD / cultivation panel.
+    #[serde(default)]
+    pub cultivation: CultivationView,
+    /// Spirit stone counts [下品, 中品, 上品, 极品].
+    #[serde(default)]
+    pub spirit_stones: [u32; 4],
     pub attributes: Attributes,
     pub hp: i32,
     pub max_hp: i32,
@@ -62,6 +68,44 @@ pub struct PlayerView {
     pub defending: bool,
     pub casting: Option<CastingView>,
     pub statuses: Vec<StatusView>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct CultivationView {
+    pub realm: String,
+    pub realm_label: String,
+    pub stage: String,
+    pub stage_label: String,
+    /// Full label "炼气3层" etc.
+    pub label: String,
+    /// Progress points in thousandths and the threshold.
+    pub points: i64,
+    pub threshold: u64,
+    /// 0..10000 progress fraction.
+    pub progress_bp: i32,
+    pub is_full: bool,
+    /// Whether the next step is a formal breakthrough (冲关).
+    pub needs_breakthrough: bool,
+    /// Current environment multiplier (basis points) and where it comes from.
+    pub env_bp: i32,
+    pub env_label: String,
+    /// Cultivation gained per real second at the current rate (for UI display).
+    pub rate_per_second: i64,
+    pub age_years: u32,
+    pub age_minutes: u32,
+    pub lifespan_years: u32,
+    pub remaining_years: u32,
+    pub can_breakthrough: bool,
+    pub block_reason: Option<String>,
+    /// Success chance of the current breakthrough in basis points (if applicable).
+    pub breakthrough_chance_bp: i32,
+    /// Material needed for the current breakthrough (def id), if any.
+    pub breakthrough_material: Option<String>,
+    pub breakthrough_material_name: Option<String>,
+    pub breakthrough_material_owned: u32,
+    pub breakthrough_days: u32,
+    pub retreat_days_requested: u32,
+    pub retreat_active: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

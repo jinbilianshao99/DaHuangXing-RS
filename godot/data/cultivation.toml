@@ -1,0 +1,46 @@
+schema_version = 1
+
+# 修炼与突破规则（M3）
+[rules]
+# 打坐时每秒获得的修为（千分点：1200 = 1.2 点/秒）
+base_rate_per_second = 1200
+# 静室/打坐点的环境倍率（基点）
+quiet_spot_bp = 15000
+# 冲关（大境界突破）基础成功率（基点）
+breakthrough_base_bp = 6500
+# 悟性每点带来的成功率加成（基点）
+comprehension_weight_bp = 20
+# 灵根品阶加成（基点）
+root_single_bp = 800
+root_dual_bp = 300
+root_heavenly_bp = 1500
+# 失败惩罚：损失当前阶段所需修为的比例（基点）
+fail_points_loss_bp = 5000
+# 失败惩罚：损失寿元（年）
+fail_lifespan_loss_years = 2
+# 冲关耗时（日）
+breakthrough_days = 14
+# 各阶段所需修为门槛（千分点）
+mortal_threshold = 30000
+qi_layer_threshold = 40000
+big_realm_threshold = 120000
+high_realm_threshold = 360000
+# 大境界突破所需材料（未绑定则无需）
+# breakthrough_material = "item.foundation_pill"
+# 各境界基础寿元（凡人/炼气/筑基/结丹/元婴/化神）；留空用设计稿默认值
+lifespan_years = []
+
+# 静室（打坐点）
+[[quiet_spots]]
+map = "map.shidengdu"
+pos = [17, 14]
+radius_tiles = 2
+name = "石灯渡·老槐树下"
+
+# 灵脉（灵气浓郁之地，环境倍率更高）
+[[spirit_veins]]
+map = "map.heifenglin"
+pos = [50, 24]
+radius_tiles = 3
+env_bp = 25000
+name = "黑风林·古灵脉"

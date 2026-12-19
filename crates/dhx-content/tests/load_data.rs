@@ -12,7 +12,7 @@ fn real_data_loads_and_validates() {
     let reg = ContentRegistry::load_dir(&data_dir()).expect("data must validate");
     let report = reg.report();
     assert_eq!(report.skills, 5);
-    assert_eq!(report.items, 18);
+    assert_eq!(report.items, 19); // 12 equipment + 2 consumables + 4 materials + 1 spirit stone (M3)
     assert_eq!(report.enemies, 4);
     assert_eq!(report.quests, 1);
     assert_eq!(report.maps, 2);
@@ -51,6 +51,7 @@ fn digest_is_stable_and_sensitive_to_content() {
         "enemies.toml",
         "quests.toml",
         "maps.toml",
+        "cultivation.toml",
     ] {
         sources.insert(
             name.to_string(),
@@ -75,6 +76,7 @@ fn duplicate_id_is_rejected() {
         "enemies.toml",
         "quests.toml",
         "maps.toml",
+        "cultivation.toml",
     ] {
         sources.insert(
             name.to_string(),
@@ -99,6 +101,7 @@ fn missing_reference_is_rejected() {
         "enemies.toml",
         "quests.toml",
         "maps.toml",
+        "cultivation.toml",
     ] {
         sources.insert(
             name.to_string(),

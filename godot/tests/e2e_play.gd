@@ -212,7 +212,9 @@ func _click_button_until(text: String, cond: Callable, tries: int = 4, nth: int 
 		var dbg_err: Array = []
 		if game != null and is_instance_valid(game):
 			dbg_err = game.error_log
-		print("  .. retry click '", text, "' #", attempt, " rect=", rect, " kind=", _panel_kind(), " quest=", _quest_state(), " interact=", str(_view().get("interact", null)), " flags=", str(_view().get("flags", {})), " errors=", str(dbg_err))
+		var pv: Dictionary = _view().get("player", {})
+		var cv: Dictionary = pv.get("cultivation", {})
+		print("  .. retry click '", text, "' #", attempt, " rect=", rect, " kind=", _panel_kind(), " quest=", _quest_state(), " can=", cv.get("can_breakthrough", null), " full=", cv.get("is_full", null), " label=", cv.get("label", ""), " casting=", str(pv.get("casting", null)), " errors=", str(dbg_err))
 	return false
 
 func _msg_visible_ok() -> bool:
@@ -395,6 +397,39 @@ func _run() -> void:
 	var v_eq := _view()
 	check(int(v_eq.get("player", {}).get("attack", 0)) > equipped_before or _any_equipped(v_eq), "装备后属性/装备槽更新 (attack %d -> %d)" % [equipped_before, int(v_eq.get("player", {}).get("attack", 0))])
 	await _shot("16_inventory_equipped")
+	await _close_panel()
+
+
+	# ---- M3 修炼：按 C 打开修炼面板 → 闭关 90 日（修为累积/自动精进）→ 关面板继续检测 ----
+	await _tap_key(KEY_C)
+	await _frames(4)
+	check(_panel_kind() == "cultivate", "按 C 打开修炼面板")
+	await _shot("23_cultivation_panel")
+	var cult_before: Dictionary = _view().get("player", {}).get("cultivation", {})
+	var pts_before := int(cult_before.get("points", 0))
+	var realm_before := str(cult_before.get("label", ""))
+	var retreat_clicked := await _click_button_until("闭关 90 日", func() -> bool: return _panel_kind() == "cultivate" and (int(_view().get("player", {}).get("cultivation", {}).get("points", 0)) != pts_before or str(_view().get("player", {}).get("cultivation", {}).get("label", "")) != realm_before))
+	check(retreat_clicked, "点击「闭关 90 日」后修为推进 (before=%s %d)" % [realm_before, pts_before])
+	var cult_after: Dictionary = _view().get("player", {}).get("cultivation", {})
+	var realm_after := str(cult_after.get("label", ""))
+	check(realm_after != realm_before or int(cult_after.get("points", 0)) > pts_before, "闭关后境界/修为提升 (%s → %s)" % [realm_before, realm_after])
+	var can_bt: bool = bool(cult_after.get("can_breakthrough", false))
+	check(can_bt, "闭关后修为圆满、可冲关 (label=%s full=%s block=%s)" % [realm_after, str(cult_after.get("is_full", false)), str(cult_after.get("block_reason", null))])
+	await _shot("24_cultivation_breakthrough_ready")
+	if can_bt:
+		var chance_before := int(cult_after.get("breakthrough_chance_bp", 0))
+		# 等待按钮可用（施法收招/面板重建可能短暂禁用）
+		for w in 60:
+			var bt_probe := _find_button("冲关！")
+			if bt_probe != null and not bt_probe.disabled:
+				break
+			await _frames(1)
+		var bt_clicked := await _click_button_until("冲关！", func() -> bool: return _panel_kind() == "cultivate" and str(_view().get("player", {}).get("cultivation", {}).get("label", "")) != realm_after)
+		var cult_bt: Dictionary = _view().get("player", {}).get("cultivation", {})
+		var realm_bt := str(cult_bt.get("label", ""))
+		check(bt_clicked and realm_bt != realm_after, "点击「冲关！」后境界突破 (%s → %s, 成功率 %.1f%%)" % [realm_after, realm_bt, float(chance_before) / 100.0])
+		check(str(cult_bt.get("realm", "")) == "foundation" or str(cult_bt.get("realm", "")) == "qi_refining", "冲关后境界合法 (realm=%s)" % str(cult_bt.get("realm", "")))
+		await _shot("25_cultivation_breakthrough_result")
 	await _close_panel()
 
 	# ---- 存读档：保存到槽位 1 ----

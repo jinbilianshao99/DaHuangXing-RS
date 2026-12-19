@@ -72,6 +72,11 @@ func _run() -> void:
 		check(panels.current_kind() == "quests", "quests panel opens")
 		panels.close()
 
+		panels.open_cultivate(v)
+		await process_frame
+		check(panels.current_kind() == "cultivate", "cultivation panel opens")
+		panels.close()
+
 		panels.open_dialogue("岑婆婆", "孩子，黑风林近来不太平。")
 		await process_frame
 		check(panels.current_kind() == "dialogue", "dialogue panel opens")

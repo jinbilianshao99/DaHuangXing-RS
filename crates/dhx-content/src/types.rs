@@ -432,6 +432,86 @@ impl TileKind {
     }
 }
 
+/// Cultivation tuning (cultivation.toml): rate/breakthrough rules.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+pub struct CultivationRules {
+    /// Base cultivation points per real second while meditating at a normal place
+    /// (thousandths; 1000 = 1.0 point/s).
+    pub base_rate_per_second: i64,
+    /// Multiplier for meditating in a QuietSpot (basis points).
+    pub quiet_spot_bp: i32,
+    /// A breakthrough attempt's base success chance (basis points).
+    pub breakthrough_base_bp: i32,
+    /// Bonus per point of 悟性 (comprehension) weight: chance += comprehension * weight.
+    pub comprehension_weight_bp: i32,
+    /// Bonus from 灵根: single element.
+    pub root_single_bp: i32,
+    /// Bonus from 灵根: dual element.
+    pub root_dual_bp: i32,
+    /// Bonus from 灵根: heavenly.
+    pub root_heavenly_bp: i32,
+    /// Failure penalty: points lost as a fraction of threshold (basis points).
+    pub fail_points_loss_bp: i32,
+    /// Failure penalty: lifespan lost (years).
+    pub fail_lifespan_loss_years: u32,
+    /// Days consumed by a major-realm breakthrough attempt (冲关).
+    pub breakthrough_days: u32,
+    /// Thresholds per step (points, thousandths).
+    pub mortal_threshold: u64,
+    pub qi_layer_threshold: u64,
+    pub big_realm_threshold: u64,
+    pub high_realm_threshold: u64,
+    /// Each major realm breakthrough requires this item (def id), if any.
+    #[serde(default)]
+    pub breakthrough_material: Option<String>,
+    /// Base lifespan years per realm override (index 0..=5: 凡人..化神); empty = design defaults.
+    #[serde(default)]
+    pub lifespan_years: Vec<u32>,
+}
+
+impl Default for CultivationRules {
+    fn default() -> Self {
+        Self {
+            base_rate_per_second: 1200,
+            quiet_spot_bp: 15_000,
+            breakthrough_base_bp: 6500,
+            comprehension_weight_bp: 20,
+            root_single_bp: 800,
+            root_dual_bp: 300,
+            root_heavenly_bp: 1500,
+            fail_points_loss_bp: 5000,
+            fail_lifespan_loss_years: 2,
+            breakthrough_days: 14,
+            mortal_threshold: 30_000,
+            qi_layer_threshold: 40_000,
+            big_realm_threshold: 120_000,
+            high_realm_threshold: 360_000,
+            breakthrough_material: None,
+            lifespan_years: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct CultivationFile {
+    pub schema_version: u32,
+    pub rules: CultivationRules,
+    /// Named places where cultivation is faster. "map" and "pos"/"radius_tiles" position it.
+    #[serde(default)]
+    pub spirit_veins: Vec<dhx_model::SpiritVein>,
+    /// Quiet spots (打坐点): npc-style interactable ids that also grant quiet_spot_bp.
+    #[serde(default)]
+    pub quiet_spots: Vec<QuietSpotDef>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+pub struct QuietSpotDef {
+    pub map: String,
+    pub pos: [i32; 2],
+    pub radius_tiles: i32,
+    pub name: String,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct SkillFile {
     pub schema_version: u32,

@@ -42,14 +42,18 @@ pub struct ContentRegistry {
     enemy_idx: HashMap<String, usize>,
     quest_idx: HashMap<String, usize>,
     map_idx: HashMap<String, usize>,
+    cultivation: CultivationRules,
+    spirit_veins: Vec<dhx_model::SpiritVein>,
+    quiet_spots: Vec<QuietSpotDef>,
 }
 
-const FILES: [&str; 5] = [
+const FILES: [&str; 6] = [
     "skills.toml",
     "items.toml",
     "enemies.toml",
     "quests.toml",
     "maps.toml",
+    "cultivation.toml",
 ];
 
 impl ContentRegistry {
@@ -104,6 +108,23 @@ impl ContentRegistry {
             |f| f.schema_version,
         );
 
+        let mut cultivation_rules = CultivationRules::default();
+        let mut spirit_veins: Vec<dhx_model::SpiritVein> = Vec::new();
+        let mut quiet_spots: Vec<QuietSpotDef> = Vec::new();
+        if let Some(text) = sources.get("cultivation.toml") {
+            match toml::from_str::<CultivationFile>(text) {
+                Ok(f) => {
+                    check_schema("cultivation.toml", f.schema_version, &mut errors);
+                    cultivation_rules = f.rules;
+                    spirit_veins = f.spirit_veins;
+                    quiet_spots = f.quiet_spots;
+                }
+                Err(e) => errors.push(format!("cultivation.toml: TOML 解析失败: {e}")),
+            }
+        } else {
+            errors.push("缺少内容文件 cultivation.toml".to_string());
+        }
+
         let mut h = blake3::Hasher::new();
         for (name, text) in sources {
             h.update(name.as_bytes());
@@ -125,6 +146,9 @@ impl ContentRegistry {
             enemies,
             quests,
             maps,
+            cultivation: cultivation_rules,
+            spirit_veins,
+            quiet_spots,
         };
         registry.validate_into(&mut errors);
         if errors.is_empty() {
@@ -183,6 +207,18 @@ impl ContentRegistry {
 
     pub fn map(&self, id: &str) -> Option<&MapDef> {
         self.map_idx.get(id).map(|i| &self.maps[*i])
+    }
+
+    pub fn cultivation(&self) -> &CultivationRules {
+        &self.cultivation
+    }
+
+    pub fn spirit_veins(&self) -> &[dhx_model::SpiritVein] {
+        &self.spirit_veins
+    }
+
+    pub fn quiet_spots(&self) -> &[QuietSpotDef] {
+        &self.quiet_spots
     }
 
     fn validate_into(&self, errors: &mut Vec<String>) {

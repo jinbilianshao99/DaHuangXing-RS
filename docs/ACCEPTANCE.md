@@ -1,7 +1,7 @@
 # 验收矩阵（ACCEPTANCE）
 
 > 对照设计稿 §0.1「首个可玩验收」逐项列出验收方法、证据位置与当前结论。
-> 结论观测时点：2026-12-19，M1 开发完成时。复跑命令见各节。
+> 结论观测时点：2026-12-19，M1（v0.1.0）与 M3（v0.2.0）开发完成时。复跑命令见各节。
 
 ## 1. 首个可玩闭环（设计稿 §0.1）
 
@@ -42,6 +42,23 @@
 | cargo audit / deny / Miri | 外部工具未安装；无业务 unsafe（仅 gdext 初始化入口） |
 | 旧卷迁移 R0–R3 | 本仓库无旧版 Godot 源码与存档，未执行 |
 | 视觉回归自动对比 | 截图已采集（`artifacts/screenshots/`），人工目视复核未在本会话内进行（当前会话模型不支持读图），仅做了像素统计（非空白/尺寸正确） |
+
+
+## 5. M3 修炼与突破验收（v0.2.0，2026-12-19 追加）
+
+| # | 验收项 | 验收方法 | 证据 | 结论 |
+|---:|---|---|---|---|
+| 1 | 打坐获得修为 | 模拟集成：`Meditate{on}` + 1800 tick（30 秒）→ 凡人自动升入炼气并产生 `RealmAdvanced` | `crates/dhx-sim/tests/cultivation.rs::meditating_gains_cultivation_and_auto_advances` | **通过** |
+| 2 | 未圆满不可冲关 | `Command::Breakthrough` 在修为不足时返回 `cultivation_not_full` 错误事件 | `cultivation.rs::breakthrough_requires_full_and_major_step` | **通过** |
+| 3 | 闭关批量推进时间与修为 | `AdvanceWorld{days:10}` → 世界分钟前进、年龄增长、修为推进（遇可冲关提前结束） | `cultivation.rs::retreat_advances_world_time_and_cultivation`、`retreat_stops_when_breakthrough_ready` | **通过** |
+| 4 | 修为圆满停在炼气九层并标记可冲关 | 闭关 400 日 → `realm=qi_refining`、`is_full`、`needs_breakthrough`、`can_breakthrough`、`RetreatFinished{reason:breakthrough_ready}` | `cultivation.rs::retreat_stops_when_breakthrough_ready` | **通过** |
+| 5 | 冲关成功：筑基前期、耗日 14 日、寿元 250 | `Command::Breakthrough` → `foundation/前期`、世界分钟 +14 日、`lifespan_years=250` | `cultivation.rs::breakthrough_attempt_resolves_and_advances_time` | **通过** |
+| 6 | 存档往返保持修炼状态 | `snapshot`（schema 2）→ `Game::from_save` → `state_hash` 严格相等且境界/寿元一致 | `cultivation.rs::save_roundtrip_preserves_cultivation`、`dhx-cli` `reload_verified=true` | **通过** |
+| 7 | 寿元耗尽坐化只触发一次 | 闭关 70 年 → `PlayerDied{寿元耗尽}` 至多一次（若中途升境则不死） | `cultivation.rs::lifespan_death_fires_once_when_age_reaches_limit` | **通过** |
+| 8 | 实机：C 面板 → 闭关 → 冲关 | 窗口 E2E：按 C 打开修炼面板 → 点「闭关 90 日」→ 炼气九层圆满 → 点「冲关！」→ 境界变筑基前期 | `godot/tests/e2e_play.gd`（54 PASS / 0 FAIL / 25 截图，含 `23_cultivation_panel`、`24_cultivation_breakthrough_ready`、`25_cultivation_breakthrough_result`） | **通过** |
+| 9 | 安装包携带 M3 内容 | v0.2.0 安装包安装到自定义目录 → `--headless -- --selftest` → `DHX_SELFTEST_OK`（digest `7d7130ca…`）→ 卸载干净 | `docs/RELEASE.md` §5 | **通过** |
+
+**M3 未做 / 未验证**：天劫与心魔（M9）；突破材料配方（规则字段 `breakthrough_material` 预留未启用）；丹药/心法加成；境界对战斗数值的加成；`CultivationLog` 持久化；v0.1.0 旧档迁移；Linux 桌面图形实机。
 
 ## 4. 验收复跑（PowerShell）
 

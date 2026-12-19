@@ -294,6 +294,13 @@ func update_view(v: Dictionary) -> void:
 		if s is Dictionary:
 			var sd: Dictionary = s
 			st_parts.append("%s %.1fs" % [str(sd.get("label", sd.get("kind", ""))), float(int(sd.get("remaining_ticks", 0))) / 60.0])
+	var cult: Dictionary = player.get("cultivation", {})
+	if not cult.is_empty():
+		var cpct := float(int(cult.get("progress_bp", 0))) / 100.0
+		var txt := "修为 %s %.1f%%" % [str(cult.get("label", "")), cpct]
+		if bool(cult.get("is_full", false)) and bool(cult.get("needs_breakthrough", false)):
+			txt += "·可冲关(C)"
+		st_parts.append(txt)
 	if bool(player.get("meditating", false)):
 		st_parts.append("打坐中")
 	if bool(player.get("defending", false)):

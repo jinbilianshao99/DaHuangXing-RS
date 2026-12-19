@@ -89,3 +89,23 @@
 - **决策**：M1 实现闭环所需的最小完整系统：建角、两张地图、移动/碰撞、5 技能、4 敌人、掉落/背包/装备、1 悬赏、功德账本、三槽存档、CLI 4 命令、桥接、Godot UI（主菜单/建角/世界+HUD/行囊/悬赏/对话/存读/暂停/结算）。**不做**：修炼与突破、宗门、NPC 生态（NPC 为静态对话体）、经济/交易/生产、天劫/飞升、旧档迁移（无旧档）、Web/Wasm、Linux 构建、手柄。
 - **替代方案**：先做 NPC 生态或经济（偏离“先闭环”的里程碑顺序）。
 - **后果**：`docs/ROADMAP.md` 标出 M2–M12 未开始；`README.md` 的“已知限制”如实列出。
+## ADR-014 修炼与突破规则落地（M3，v0.2.0）
+- **背景**：设计稿 §2.2–2.3 给出境界/寿元初值与突破状态机 `Idle→Prepare→Cultivate→Trial→Success/Failure/Interrupted→Idle`、成功率公式 `p = clamp(base + 适配 + 根基 + 心境 + 丹药 + 场地 − 伤势 − 瓶颈, 500, 9500)`、失败扣修为与耗寿。
+- **决策**：
+  - `Realm` + `Stage` 用类型约束合法组合（`Realm::accepts`），`next_breakthrough` 给出下一状态与标签（炼气3层 / 筑基圆满）。
+  - 修为用千分点整数累积（`points`），门槛按阶段：凡人 30、炼气 1–8 层 40、炼气九层 120、筑基/结丹 前中后 120 圆满 360、元婴/化神 360；小境界修满自动精进，大境界修满停在关口等待 `Command::Breakthrough`（等价于设计稿 Prepare+Cultivate 一次结算，Trial 留待 M9 天劫）。
+  - 打坐实时修炼：`Q = base(1200 千分点/秒) × 灵根(单 1.0/双 0.9/天 1.1) × 悟性(50 为 1.0，每点 ±2%) × 环境(静室 1.5/灵脉 2.5)`，按 tick 累积、每 60 tick 整点发放，避免拆分时间损失。
+  - 闭关 `Command::AdvanceWorld{days}`：按日（1440 世界分钟）结算修为并推进年龄，遇可冲关、寿元尽或身死提前结束并上报 `RetreatFinished{reason}`。
+  - 冲关成功率（基点）= 6500 + 灵根（单 800/双 300/天 1500）+ (悟性−50)×20 + (气运−50)×5 + 场地加成（静室/灵脉 +500），夹 [500, 9500]；随机流 `DetRng::stream(seed, "breakthrough", tick, 境界序号)`；成功进入下一大境界前期，恢复 50% 气血灵力；失败扣当前阶段门槛的 50% 修为、寿元 2 年、气血 20%；两者均推进 14 日（耗日）；记录写入 `CultivationLog`（暂未持久化到存档 DTO，重开清空）。
+  - 寿元：按境界基础寿元 + 加成 − 惩罚；闭关/冲关推进年龄（年 + 分钟余量）；年龄 ≥ 寿元时置 `lifespan_death_fired` 并令 hp=0 触发 `PlayerDied{reason:"寿元耗尽"}`，只触发一次。
+  - 规则全部放 `data/cultivation.toml`（`schema_version = 1`），改数值不需改代码；`ContentRegistry` 校验 digest。
+  - 存档 `save_schema` 2：`PlayerSave.cultivation`、`player.spirit_stones` 以 `#[serde(default)]` 兼容反序列化；dhx-godot 读档调用 `SaveStore::load_with_digest(slot, Some(registry.digest))`，内容不一致返回 `content_digest_mismatch`。
+- **替代方案**：用浮点修为（跨平台哈希不稳）；预扣全部闭关寿元（设计稿禁止）；让突破走多步状态机持久化（界面与存档复杂度上升，M3 暂用原子结算 + `BreakthroughRecord` 历史）。
+- **后果**：`dhx-sim/tests/cultivation.rs` 8 项覆盖；`fixtures/m1.replay.json` 哈希随内容与版本号更新为 `19911e21…858bb6a`；v0.1.0 旧档因内容 digest 变化不可读（无迁移代码，已在 README/RELEASE 说明）。
+- **已知缺口**：`CultivationLog` 未进入 `SaveData`；境界不改变战斗数值（无境界压制/加成）；未实现天劫/心魔（M9）、丹药加成与材料配方（规则字段预留 `breakthrough_material`）。
+
+## ADR-015 版本号进入状态哈希（v0.2.0 发现）
+- **背景**：`SaveData.game_version = env!("CARGO_PKG_VERSION")` 参与 `state_hash`，版本号从 0.1.0 升到 0.2.0 后同一命令序列的哈希改变。
+- **决策**：接受该行为（哈希绑定版本，跨版本回放本就只保证同版本一致，符合设计稿 §11.5「不同版本/内容的回放不保证兼容」）；每次升版需重生成 `fixtures/m1.replay.json` 的 `expected_hash`（通过 `cargo run -p dhx-cli -- simulate --seed 2026 --out <tmp>` 获取并把夹具写回 replay 格式）。
+- **替代方案**：把 `game_version` 排除出哈希（回放跨版本仍不兼容，意义有限；若未来需要跨版本比较，可另设 `state_hash_v2` 排除版本字段）。
+- **后果**：本轮更新夹具哈希为 `19911e21eacf53f1a5063bfe862a520c38b7e40deb6adc2eb4ee09dee858bb6a`，`dhx-cli` 9 项测试恢复通过。

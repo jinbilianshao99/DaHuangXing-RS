@@ -17,7 +17,7 @@ use dhx_model::save::SaveData;
 use dhx_save::SaveStore;
 use dhx_sim::Game;
 
-const BRIDGE_VERSION: &str = "0.1.0";
+const BRIDGE_VERSION: &str = "0.2.0";
 
 /// godot 0.5 converts `&str` into GString, not owned String.
 fn gs(s: String) -> GString {
@@ -121,7 +121,7 @@ impl GameSession {
             return gs(err("invalid_slot", "槽位非法"));
         };
         let store = SaveStore::new(root);
-        match store.load(slot_u8) {
+        match store.load_with_digest(slot_u8, Some(reg.digest.as_str())) {
             Ok(loaded) => match Game::from_save(reg, &loaded.data) {
                 Ok(mut game) => {
                     let view = game.view();

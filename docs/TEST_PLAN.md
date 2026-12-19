@@ -6,10 +6,12 @@
 
 | 层级 | 目标 | 现有用例 / 文件 | 运行命令 | 状态 |
 |---|---|---|---|---|
-| 单元测试 | 纯逻辑与规则（ID/几何/五行/角色校验/随机/伤害公式/碰撞/扇形/内容校验/存档） | `dhx-model` 17 项；`dhx-sim` 6 项（`rules.rs`、`util.rs`） | `cargo test -p dhx-model -p dhx-sim --lib` | 已执行通过 |
+| 单元测试 | 纯逻辑与规则（ID/几何/五行/角色校验/随机/伤害公式/碰撞/扇形/内容校验/存档/境界阶梯与修炼规则） | `dhx-model` 22 项（含 M3 `realm::tests` 3、`cultivation::tests` 2）；`dhx-sim` 6 项（`rules.rs`、`util.rs`） | `cargo test -p dhx-model -p dhx-sim --lib` | 已执行通过 |
 | 内容集成测试 | 真实 `data/*.toml` 全量校验、摘要稳定与敏感、重复 ID、缺失引用 | `crates/dhx-content/tests/load_data.rs` 4 项 | `cargo test -p dhx-content` | 已执行通过 |
 | 存档故障注入 | 往返、三槽独立、非法槽、最新负载损坏回退、清单损坏回退、两代全坏不覆盖、inspect | `crates/dhx-save/tests/store.rs` 6 项 | `cargo test -p dhx-save` | 已执行通过 |
 | 玩法集成 | 初始状态、接榜需在板前、穿脱改变派生属性、快照往返哈希一致、内容摘要篡改拒绝、同 seed 回放一致、死亡回村 | `crates/dhx-sim/tests/gameplay.rs` 7 项 | `cargo test -p dhx-sim --test gameplay` | 已执行通过 |
+| 修炼集成（M3） | 初始凡人状态、打坐自动精进、冲关前置校验、闭关推进时间/修为、闭关在可冲关时提前结束、冲关成功与耗日/寿元、存档往返、寿元耗尽只触发一次 | `crates/dhx-sim/tests/cultivation.rs` 8 项 | `cargo test -p dhx-sim --test cultivation` | 已执行通过 |
+| 境界阶梯（M3） | `Realm+Stage` 合法组合、`next_breakthrough` 走完 25 步到化神圆满、标签 | `crates/dhx-model/src/realm.rs` 单元 3 项（含在 22 项内） | `cargo test -p dhx-model` | 已执行通过 |
 | 验收场景（无头） | 用真实命令 API 跑完整闭环（接榜→黑风林→拾取穿戴→首领→30 功德→领奖） | `crates/dhx-sim/tests/acceptance.rs`（`Bot::run_acceptance`） | `cargo test -p dhx-sim --test acceptance` | 已执行通过 |
 | CLI 端到端 | 4 命令退出码与输出、fixture 回放校验、篡改检测、inspect-save | `crates/dhx-cli/tests/cli.rs` 9 项 | `cargo test -p dhx-cli` | 已执行通过 |
 | 确定性回放 | `fixtures/m1.replay.json` 哈希/karma/copper/ticks 校验 | `fixtures/m1.replay.json` | `cargo run -p dhx-cli -- replay --file fixtures/m1.replay.json --verify-hash` | 已执行通过 |

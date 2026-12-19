@@ -250,6 +250,27 @@ impl SaveStore {
     /// Load `slot`, verifying schema, length and checksum. If the newest
     /// generation is corrupt, fall back to the previous manifest/payload.
     pub fn load(&self, slot: u8) -> Result<LoadOutcome, SaveError> {
+        self.load_with_digest(slot, None)
+    }
+
+    /// Load and additionally require the payload's `content_digest` to equal
+    /// `expected` (when provided). Older saves written by a different content
+    /// version are rejected with `ContentDigestMismatch`.
+    pub fn load_with_digest(
+        &self,
+        slot: u8,
+        expected: Option<&str>,
+    ) -> Result<LoadOutcome, SaveError> {
+        let outcome = self.load_raw(slot)?;
+        if let Some(digest) = expected
+            && outcome.data.content_digest != digest
+        {
+            return Err(SaveError::ContentDigestMismatch);
+        }
+        Ok(outcome)
+    }
+
+    fn load_raw(&self, slot: u8) -> Result<LoadOutcome, SaveError> {
         Self::check_slot(slot)?;
         let dir = self.slot_dir(slot);
         let manifest_path = dir.join("manifest.json");

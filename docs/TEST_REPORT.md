@@ -86,3 +86,41 @@ $ cargo run -q -p dhx-cli -- inspect-save --root .staging/sim-saves --slot 1
 | 性能基准 / 长时间浸泡 | M11 范围 |
 | 人工目视 UI 复核 | 会话模型不支持读图（已用程序化像素统计 + 节点断言替代） |
 | 真实物理鼠标/键盘的人工试玩 | 本会话 CUA 授权超时不可用；以引擎内注入真实输入事件替代（同一 `Input` 管线），并非 OS 级输入 |
+## 6. M3 修炼与突破测试结果（v0.2.0，2026-12-19 追加；以当次真实输出为准）
+
+| 检查 | 命令 | 结果 |
+|---|---|---|
+| 格式 | `cargo fmt --all -- --check` | 通过（exit 0） |
+| 编译 | `cargo check --workspace --all-targets --locked` | 通过（exit 0） |
+| Clippy | `cargo clippy --workspace --all-targets --locked -- -D warnings` | 通过（exit 0） |
+| 测试 | `cargo test --workspace --locked` | **63 passed / 0 failed**（dhx-model 22、dhx-content 4、dhx-save 6、dhx-sim 6 单元 + 1 acceptance + 7 gameplay + 8 cultivation = 22、dhx-cli 9） |
+| 发布构建 | `cargo build --workspace --release --locked` | 通过（exit 0） |
+| 桥接冒烟 | `--headless --path godot --script res://tests/smoke.gd` | 0 failures（桥接版本 0.2.0） |
+| UI 冒烟 | `--headless --path godot --quit-after 600 --script res://tests/ui_smoke.gd` | 0 failures（含「cultivation panel opens」断言） |
+| 导出版自检 | `Godot … --headless -- --selftest`（编辑器工程） | `DHX_SELFTEST_OK`，digest `7d7130ca…e2558b9f6` |
+| 回放 | `dhx replay --file fixtures/m1.replay.json --verify-hash` | 通过：state_hash `19911e21…858bb6a`、karma 30、copper 484、ticks 6356 |
+| 模拟+读档 | `dhx simulate --seed 2026` | `reload_verified=true`（saved == reloaded `19911e21…`），picked 23、equipped 6、kills 14、deaths 0 |
+| 窗口实机 E2E | `Godot … --path godot --script res://tests/e2e_play.gd` | **54 PASS / 0 FAIL / 0 次点击重试 / 25 张截图**（首领战 attempt 0 完成，tick 4873；新增修炼面板→闭关 90 日→炼气九层圆满→冲关→筑基前期） |
+| Windows 安装包 v0.2.0 | 静默安装到 `.staging/win-install-v2` → 已安装程序自检 → 卸载 | `DHX_SELFTEST_OK`；卸载后目录/快捷方式/注册表清除干净 |
+| Linux 安装器 v0.2.0 | WSL `--dir /tmp/dhx-v2 --yes` → 自检 → `uninstall.sh` | 安装后自检 `DHX_SELFTEST_OK`；卸载干净 |
+| Linux 导出版 | WSL 内 `dist/linux/DaHuangXing-RS.x86_64 --headless -- --selftest` | `DHX_SELFTEST_OK` |
+
+### v0.2.0 开发期发现并处理的问题
+
+1. **版本号进入 `state_hash`**：升级到 0.2.0 后 `SaveData.game_version` 变化导致回放哈希不匹配；重新生成 `fixtures/m1.replay.json`（ADR-015）。
+2. **`CultivationView` 重复 derive / `CastingView` 丢失 derive**：脚本替换时误插入，编译报错后修正。
+3. **境界阶梯测试步数**：从凡人到化神圆满实际为 25 步（原断言 24），修正测试断言。
+4. **闭关测试断言**：闭关在「修为圆满可冲关」时提前结束，实际推进天数小于请求天数；测试改为断言 `>0 且 ≤10 日`。
+5. **修炼面板冲关按钮在 E2E 中短暂禁用**：闭关点击后面板重建期间按钮处于重建间隙；E2E 增加「等待按钮可用再点击」后通过（非产品缺陷，是测试时序）。
+6. **`build_release.ps1` 被 Windows PowerShell 5 解析失败**：UTF-8 无 BOM 中文脚本在 PS5 下报语法错误；改为带 BOM 的 UTF-8。另外导出目录缺 `data/` 导致导出版自检失败：构建脚本补充把 `data/*.toml` 复制到 `dist/{windows,linux}/data`。
+7. **`dhx save` 内容 digest 校验**：`SaveError::ContentDigestMismatch` 此前定义未用；新增 `SaveStore::load_with_digest` 并由桥接层调用。
+
+### v0.2.0 未验证项
+
+| 项 | 原因 |
+|---|---|
+| Linux 桌面图形实机（画面/输入） | WSL 无桌面会话，只做无头自检与安装器验证 |
+| Windows 安装向导交互界面 | 用静默安装验证同一脚本逻辑 |
+| v0.1.0 旧档读取/迁移 | 内容 digest 与 schema 变化，无迁移代码（明确拒绝） |
+| 修炼数值平衡 | 初值未经 100k 样本模拟校准（`dhx balance` 属后续） |
+| 天劫/心魔、丹药加成、境界战斗加成、`CultivationLog` 持久化 | M9 / 后续迭代 |

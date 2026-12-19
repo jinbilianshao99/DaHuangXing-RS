@@ -2,7 +2,28 @@
 
 格式参考 Keep a Changelog；版本遵循语义化版本。
 
-## [0.1.0] — M1 首个可玩垂直切片（开发中，2026-12-19）
+## [0.2.0] — M3 修炼与突破（2026-12-19）
+
+### 新增
+- **dhx-model**：`Realm::Stage`（凡人/炼气一至九层/筑基..化神 前中后圆满/飞升）与 `next_breakthrough` 阶梯代数；`cultivation.rs`（`Cultivation` 修为/寿元/年龄账本、`BreakthroughRecord`、`AdvanceBlock`、`SpiritVein`、`CultivationPlace`）。
+- **命令/事件**：`Command::Breakthrough`、`Command::AdvanceWorld { days }`；事件 `RealmAdvanced`、`BreakthroughFailed`、`RetreatFinished`、`LifespanWarning`。
+- **dhx-content**：`data/cultivation.toml`（规则：打坐速率、静室倍率、冲关基础成功率、悟性/灵根/气运加成、失败惩罚、冲关耗时、各阶段阈值、寿元表、静室与灵脉位置）；registry 读取并校验；`items.toml` 新增 `item.spirit_stone`（下品灵石）。
+- **dhx-sim**：`cultivation.rs` 系统——打坐实时修炼（`sys_cultivate`，每 tick 按 Q=B×灵根×悟性×环境 累加修为）、小境界自动精进、大境界冲关（`try_breakthrough`，确定性随机、成功/失败结算、耗日、失败损失修为 50%/寿元 2 年/气血 20%）、闭关批量推进（`retreat`，按日结算修为并推进世界时间与年龄，遇「可冲关/寿元尽/身死」提前结束）、寿元耗尽坐化；`PlayerData` 新增 `cultivation`、`spirit_stones`、`cultivation_frac` 等字段；`CultivationLog` 资源。
+- **dhx-save**：`save_schema` 2（`PlayerSave.cultivation`、`spirit_stones`，旧字段 `#[serde(default)]` 兼容反序列化）；新增 `SaveStore::load_with_digest(slot, Option<&str>)`，dhx-godot 读档时校验内容 digest（不匹配返回 `content_digest_mismatch`）。
+- **dhx-godot**：桥接版本 0.2.0；`GameSession` 暴露 `cultivate` 相关命令（`{"type":"breakthrough"}`、`{"type":"advance_world","days":N}`）与视图 `player.cultivation`、`player.spirit_stones`。
+- **Godot UI**：`C` 键修炼面板（修为条/境界/寿元/环境/速度/灵石、打坐开关、闭关 1/7/30/90 日、冲关按钮与成功率/材料/阻塞原因）；HUD 状态行显示「修为 炼气3层 45.2%」与「可冲关(C)」；`game.gd` 监听新事件（realm_advanced/breakthrough_failed/retreat_finished/lifespan_warning）。
+- **测试**：`crates/dhx-sim/tests/cultivation.rs` 8 项（初始状态、打坐自动精进、冲关前置校验、闭关推进时间与修为、闭关在可冲关时提前结束、冲关成功与耗日/寿元、存档往返、寿元耗尽仅触发一次）；实机 E2E 增加 C 面板 → 闭关 90 日 → 炼气九层圆满 → 冲关 → 筑基前期（25 张截图）。
+- **发行**：v0.2.0 Windows/Linux 安装包与 tar.gz；`docs/RELEASE_NOTES_v0.2.0.md`。
+
+### 变更 / 修复
+- 回放夹具 `fixtures/m1.replay.json` 更新为 M3 内容与新哈希 `16b48ab9…851be0`。
+- 修复 v0.1.0 的 `module` 若干历史遗留：`SaveStore::load` 不再返回未使用的 `ContentDigestMismatch`（桥接层用 `load_with_digest` 实际校验）。
+- 版本号统一升至 0.2.0（Cargo.toml、dhx-godot BRIDGE_VERSION、安装器、导出预设）。
+
+### 兼容性
+- v0.1.0 存档/回放（旧内容 digest）不可读，需开新档；无 schema 迁移代码。
+- 未提供 Web（Wasm）与 macOS 包；Linux 桌面图形环境未实机验证。
+## [0.1.0] — M1 首个可玩垂直切片（2026-12-19，已发布 v0.1.0）
 
 > 状态说明：代码、测试与实机验证均在本机完成；版本尚未发布/打 tag，未推送远程。
 

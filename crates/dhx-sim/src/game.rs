@@ -12,6 +12,7 @@ use bevy_ecs::schedule::Schedule;
 use dhx_content::ContentRegistry;
 use dhx_model::character::CharacterProfile;
 use dhx_model::command::{Command, CommandEnvelope};
+use dhx_model::cultivation::Cultivation;
 use dhx_model::event::DomainEvent;
 use dhx_model::geometry::{Pos, Vec2};
 use dhx_model::ids::{CommandId, EntityId};
@@ -20,6 +21,7 @@ use dhx_model::save::*;
 use dhx_model::view::{MapView, ViewSnapshot};
 
 use crate::components::*;
+use crate::cultivation::sys_cultivate;
 use crate::error::SimError;
 use crate::rules::*;
 use crate::spawn::spawn_map_entities;
@@ -50,6 +52,7 @@ fn build_schedule() -> Schedule {
             sys_deaths,
             sys_pickup,
             sys_meditate,
+            sys_cultivate,
             sys_clock,
             sys_revision,
         )
@@ -136,7 +139,14 @@ impl Game {
             statuses: Vec::new(),
             aim: Vec2::new(0, 1000),
             facing: Vec2::new(0, 1000),
+            cultivation: Cultivation::new(profile.age),
+            spirit_stones: [0; 4],
+            cultivation_frac: 0,
+            last_cultivate_tick: 0,
+            retreat_days: 0,
+            retreat_days_done: 0,
         };
+        world.insert_resource(CultivationLog::default());
         world.insert_resource(pd);
 
         let start_map = registry
@@ -268,7 +278,31 @@ impl Game {
             statuses: Vec::new(),
             aim: data.player.facing,
             facing: data.player.facing,
+            cultivation: data
+                .player
+                .cultivation
+                .clone()
+                .unwrap_or_else(|| Cultivation {
+                    realm: data.player.realm,
+                    stage: data
+                        .player
+                        .realm
+                        .first_stage()
+                        .unwrap_or(dhx_model::realm::Stage::Mortal),
+                    points: 0,
+                    lifespan_bonus_years: 0,
+                    lifespan_penalty_years: 0,
+                    age_years: data.player.age,
+                    age_minutes: 0,
+                    lifespan_death_fired: false,
+                }),
+            spirit_stones: data.player.spirit_stones,
+            cultivation_frac: 0,
+            last_cultivate_tick: 0,
+            retreat_days: 0,
+            retreat_days_done: 0,
         };
+        world.insert_resource(CultivationLog::default());
         world.insert_resource(pd);
 
         let grid = ContentRegistry::map_grid(&map_def);
@@ -463,6 +497,7 @@ impl Game {
                 spiritual_root: pd.spiritual_root.clone(),
                 attributes: pd.attributes,
                 realm: pd.realm,
+                cultivation: Some(pd.cultivation.clone()),
                 copper: pd.copper,
                 karma: pd.karma,
                 sin: pd.sin,
@@ -475,6 +510,7 @@ impl Game {
                 inventory: pd.inventory.clone(),
                 equipment: pd.equipment.clone(),
                 next_item_id: pd.next_item_id,
+                spirit_stones: pd.spirit_stones,
             },
             quests,
             dead_enemies: dead,

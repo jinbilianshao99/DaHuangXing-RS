@@ -106,6 +106,16 @@ fn handle_command(world: &mut World, cmd: &Command) {
         Command::UseItem { item } => use_item(world, *item),
         Command::AcceptQuest { quest } => accept_quest(world, quest),
         Command::ClaimQuest { quest } => claim_quest(world, quest),
+        Command::Breakthrough => {
+            if let Err(block) = crate::cultivation::try_breakthrough(world) {
+                error_event(world, block.code(), breakthrough_block_message(&block));
+            }
+        }
+        Command::AdvanceWorld { days } => {
+            if *days > 0 {
+                crate::cultivation::retreat(world, *days);
+            }
+        }
         Command::Meditate { on } => {
             let alive = world
                 .get::<Vitals>(player_entity(world))
@@ -134,6 +144,27 @@ fn handle_command(world: &mut World, cmd: &Command) {
             }
         }
     }
+}
+
+fn breakthrough_block_message(block: &dhx_model::cultivation::AdvanceBlock) -> String {
+    use dhx_model::cultivation::AdvanceBlock as B;
+    match block {
+        B::NotFull => "修为尚未圆满，无法冲关".to_string(),
+        B::NeedsBreakthrough => "当前为小境界，修为圆满后自动精进".to_string(),
+        B::NeedsRealm(s) => format!("境界不足：需要 {s}"),
+        B::NeedsMaterial(m) => format!("缺少冲关材料：{m}"),
+        B::NeedsPlace => "此地灵气不足以冲关".to_string(),
+        B::LifespanExhausted => "寿元已尽".to_string(),
+        B::Dead => "重伤状态下无法冲关".to_string(),
+        B::Ascended => "已超脱凡尘".to_string(),
+    }
+}
+
+/// Whether the player is in combat (any alive, non-hidden enemy is aggroed).
+pub fn player_in_combat(world: &mut World) -> bool {
+    let mut q = world.query::<(&Enemy, &Vitals)>();
+    q.iter(world)
+        .any(|(en, v)| v.hp > 0 && !en.hidden && en.aggro)
 }
 
 fn start_cast(world: &mut World, skill_id: &str) {

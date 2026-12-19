@@ -4,8 +4,8 @@
 
 ## 当前状态
 
-- **当前版本**：0.1.0
-- **当前里程碑**：M1 首个可玩垂直切片 —— **已实现并通过本机验收**；M2–M12 未开始。
+- **当前版本**：0.2.0
+- **当前里程碑**：M3 修炼与突破 —— **已实现并通过本机验收**（在 M1 首个可玩垂直切片之上）；M2、M4–M12 未开始。
 - **本轮范围**（用户确认）：直接推进到 M1 首个可玩切片；允许下载 Godot 4.7.2 便携版到项目工具目录；稀疏克隆 PixelSRPG-Forge 并挑选首批素材。
 
 ## 已完成任务
@@ -26,7 +26,22 @@
 
 ## 正在进行的任务
 
-- 无（M1 范围内的工作已收口；发行包与 GitHub 发布见 `docs/RELEASE.md`）。
+- 无（M3 范围内的工作已收口；v0.2.0 发行包与 GitHub 发布见 `docs/RELEASE.md`）。
+
+## M3（v0.2.0）完成内容（2026-12-19 迭代）
+
+- 境界与阶段：`Realm` + `Stage`（凡人 / 炼气 1–9 层 / 筑基·结丹·元婴·化神 前中后圆满 / 飞升），`next_breakthrough` 阶梯与标签。
+- 修炼：打坐实时按 `Q=B×灵根×悟性×环境` 累积修为（千分点定点）；修满自动精进小境界并提示；静室（石灯渡老槐树下 ×1.5）与灵脉（黑风林古灵脉 ×2.5）环境倍率。
+- 闭关：`AdvanceWorld{days}` 按日结算修为并推进世界时间与年龄；修为圆满可冲关/寿元尽/身死时提前结束；退出原因事件 `RetreatFinished`。
+- 冲关：大境界关口成功率 = base 6500 + 灵根（单 800/双 300/天 1500）+ 悟性×20 + 气运×5 + 场地；成功升入下一大境界前期并推进 14 日；失败扣当前阶段修为 50%、寿元 2 年、气血 20% 并推进 14 日；记录写入 `CultivationLog`。
+- 寿元：按境界基础寿元（80/120/250/500/1000/2000）+ 增减账本；闭关/冲关推进年龄；剩余 ≤1 年提示 `LifespanWarning`（每游戏时检查）；寿尽坐化只触发一次。
+- 持久化：`save_schema` 2（`PlayerSave.cultivation`/`spirit_stones`，旧字段 `serde(default)` 兼容反序列化）；`SaveStore::load_with_digest` 供桥接层校验内容 digest。
+- 桥接：`Command::Breakthrough`、`Command::AdvanceWorld`；视图 `player.cultivation`（CultivationView 全字段）与 `player.spirit_stones`；桥接版本 0.2.0。
+- UI：`C` 修炼面板（修为条 + 境界 + 寿元 + 环境 + 速度 + 灵石 + 打坐开关 + 闭关 1/7/30/90 日 + 冲关按钮/成功率/材料/阻塞原因）；HUD 状态行新增修为百分比与「可冲关(C)」；新事件 toast。
+- 测试：`dhx-sim/tests/cultivation.rs` 8 项；`dhx-model` 22 项（含阶段/阶梯）；`cargo test --workspace --locked` 合计 **63 passed / 0 failed**（dhx-cli 9、dhx-content 4、dhx-model 22、dhx-save 6、dhx-sim 6 单元 + 1 acceptance + 7 gameplay + 8 cultivation）。
+- 实机 E2E：54 PASS / 0 FAIL / 25 张截图（新增 C 面板、闭关 90 日、炼气九层圆满、冲关 → 筑基前期）。
+- 发行：v0.2.0 Windows NSIS 安装包、Linux 安装器与 tar.gz，均已安装到自定义目录验证自检与卸载。
+- 已知缺口：v0.1.0 旧档因内容 digest 变化不可读（无迁移代码）；修炼规则为初值未经平衡模拟；Chunk/开放世界/NPC 生态/宗门/经济/天劫仍未实现。
 
 ## 发行（2026-12-19 追加）
 

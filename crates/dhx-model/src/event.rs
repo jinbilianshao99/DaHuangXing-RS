@@ -126,6 +126,28 @@ pub enum EventKind {
         radius: i32,
         ticks: u32,
     },
+    /// 修为/境界推进（自动突破小境界或成功冲关）。
+    RealmAdvanced {
+        from: String,
+        to: String,
+    },
+    /// 冲关失败。
+    BreakthroughFailed {
+        from: String,
+        to: String,
+        points_lost: i64,
+        lifespan_lost_years: u32,
+    },
+    /// 闭关结束（提前中断或正常结束）。
+    RetreatFinished {
+        days_done: u32,
+        days_requested: u32,
+        reason: String,
+    },
+    /// 寿元将尽（剩余年限 <= 1）。
+    LifespanWarning {
+        remaining_years: u32,
+    },
     Toast {
         text: String,
         level: String,

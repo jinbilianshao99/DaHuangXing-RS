@@ -3,11 +3,12 @@
 use serde::{Deserialize, Serialize};
 
 use crate::character::{Attributes, CharacterProfile, Origin, SpiritualRoot};
+use crate::cultivation::Cultivation;
 use crate::geometry::{Pos, Vec2};
 use crate::realm::Realm;
 
 /// Current save payload schema. Bumped only with an explicit migration.
-pub const SAVE_SCHEMA_VERSION: u32 = 1;
+pub const SAVE_SCHEMA_VERSION: u32 = 2;
 
 /// Calendar derived from world minutes: 12 months × 30 days, 24 hours, 60 minutes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -114,6 +115,9 @@ pub struct PlayerSave {
     pub spiritual_root: SpiritualRoot,
     pub attributes: Attributes,
     pub realm: Realm,
+    /// Cultivation state (realm+stage+points+lifespan+age). Absent in schema 1 saves.
+    #[serde(default)]
+    pub cultivation: Option<Cultivation>,
     pub copper: u32,
     pub karma: i32,
     pub sin: i32,
@@ -126,6 +130,9 @@ pub struct PlayerSave {
     pub inventory: Vec<ItemInstance>,
     pub equipment: Equipment,
     pub next_item_id: u64,
+    /// Spirit stones: 下品/中品/上品/极品灵石 counts (added in schema 2).
+    #[serde(default)]
+    pub spirit_stones: [u32; 4],
 }
 
 impl PlayerSave {

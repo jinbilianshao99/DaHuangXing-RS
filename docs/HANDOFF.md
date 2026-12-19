@@ -5,7 +5,7 @@
 ## 1. 项目当前状态
 
 - 项目：`E:\Code\rust\DaHuangXing-RS`（git 仓库已初始化，本地提交，未推送远程；分支 `main`）。
-- 版本 0.1.0，M1 首个可玩垂直切片 **已实现并验收通过**（cargo 50 测试 + Godot 无头 3 项 + 窗口实机 E2E 0 FAIL）。
+- 版本 0.2.0，M3 修炼与突破 **已实现并验收通过**（cargo 63 测试 + Godot 无头 smoke/ui_smoke/selftest + 窗口实机 E2E 54 PASS/0 FAIL/25 截图）；M1 闭环保持在。
 - 架构：Rust 权威核心（`dhx-model/content/sim/save`）+ GDExtension 桥（`dhx-godot`）+ CLI（`dhx-cli`）+ Godot 4.7.2 视图层（`godot/`）。详见 `docs/ARCHITECTURE.md`。
 
 ## 2. 最近一次开发内容
@@ -15,6 +15,9 @@
 - 实机 E2E（`godot/tests/e2e_play.gd`）最终 0 FAIL / 48 PASS / 0 次点击重试 / 22 截图（首领战 attempt 0 完成，tick 5240）。
 
 ## 3. 关键文件与模块
+
+> v0.2.0（M3）新增：`crates/dhx-model/src/cultivation.rs`（Cultivation/BreakthroughRecord/AdvanceBlock）、`crates/dhx-sim/src/cultivation.rs`（打坐/自动精进/冲关/闭关/寿元）、`data/cultivation.toml`（规则+静室+灵脉）、`crates/dhx-sim/tests/cultivation.rs`（8 项）。
+> 修改：`crates/dhx-model/src/realm.rs`（Stage 阶梯）、`command.rs`/`event.rs`（Breakthrough/AdvanceWorld/新事件）、`save.rs`（schema 2）、`view.rs`（CultivationView）、`crates/dhx-sim/src/{components,game,systems,view}.rs`、`crates/dhx-save/src/lib.rs`（load_with_digest）、`crates/dhx-godot/src/lib.rs`（版本 0.2.0 + digest 校验）、`godot/scripts/{panels,game,hud}.gd`（C 面板）、`godot/tests/{smoke,ui_smoke,e2e_play}.gd`。
 
 | 路径 | 作用 |
 |---|---|

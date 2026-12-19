@@ -5,6 +5,7 @@
 
 pub mod bot;
 pub mod components;
+pub mod cultivation;
 pub mod error;
 pub mod game;
 pub mod rules;

@@ -233,3 +233,13 @@ rarity = "rare"
 max_stack = 9
 value = 120
 icon = "mat_core"
+
+[[items]]
+id = "item.spirit_stone"
+name = "下品灵石"
+desc = "蕴含天地灵气的晶石，可用于交易与修炼。"
+kind = "material"
+rarity = "common"
+max_stack = 99
+value = 25
+icon = "mat_stone"

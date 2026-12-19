@@ -134,6 +134,15 @@ pub enum Command {
     Meditate {
         on: bool,
     },
+    /// Formal breakthrough attempt (冲关) from the current full stage to the next.
+    /// The simulation validates prerequisites, advances world time by the 耗日 and
+    /// resolves success/failure atomically.
+    Breakthrough,
+    /// 闭关：批量推进世界 `days` 日（每日打坐修炼，世界事件照常结算）。
+    /// 重要事件（寿命将尽、受伤、境界变化）会提前结束闭关。
+    AdvanceWorld {
+        days: u32,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

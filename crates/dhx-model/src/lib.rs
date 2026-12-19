@@ -5,6 +5,7 @@
 
 pub mod character;
 pub mod command;
+pub mod cultivation;
 pub mod element;
 pub mod event;
 pub mod geometry;
@@ -16,9 +17,10 @@ pub mod view;
 
 pub use character::{Attributes, CharacterProfile, Origin, SpiritualRoot};
 pub use command::{Command, CommandEnvelope};
+pub use cultivation::{Cultivation, SpiritVein};
 pub use element::Element;
 pub use event::{DomainEvent, EventKind};
 pub use geometry::{Pos, TILE_UNITS, Vec2};
 pub use ids::EntityId;
-pub use realm::Realm;
+pub use realm::{Realm, Stage};
 pub use rng::DetRng;
