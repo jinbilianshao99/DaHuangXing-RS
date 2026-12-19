@@ -1,0 +1,32 @@
+DaHuangXing-RS（凡人问仙录·大荒行）v0.1.0 — 第三方组件与素材声明
+====================================================================
+
+一、运行时与引擎
+- Godot Engine 4.7.2-stable（MIT License）— https://godotengine.org/license
+  发行包内嵌 Godot 官方 Windows/Linux 导出模板。
+- godot-rust (gdext) 0.5.6（MPL-2.0）— https://github.com/godot-rust/gdext
+  以静态链接方式进入 dhx_godot.dll / libdhx_godot.so。
+
+二、Rust 依赖（游戏运行时使用）
+- bevy_ecs 0.20.1（MIT OR Apache-2.0）
+- serde 1.0.230 / serde_json（MIT OR Apache-2.0）
+- thiserror 2.0.21（MIT OR Apache-2.0）
+- blake3 1.8.9（CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception）
+- toml 1.2.3（仅 dhx-content 在构建期之外运行时加载 TOML 时使用；MIT OR Apache-2.0）
+
+三、美术素材（原型占位）
+- Pixel Adventure 1 / Pixel Adventure 2 — 作者 Pixel Frog
+  许可：CC0 1.0 Universal（公有领域贡献）
+  来源：https://pixelfrog-assets.itch.io/pixel-adventure-1 、
+        https://pixelfrog-assets.itch.io/pixel-adventure-2
+  用途：godot/assets/third_party/pixel-srpg-forge/monster/ 下的怪物序列帧（原型占位）。
+- 未包含：Pixel_Poem《2D Pixel Dungeon Asset Pack》。该素材许可禁止再分发/转售，
+  仅用于本地开发原型，不随本发行包分发；当前游戏代码也不依赖该素材。
+
+四、游戏内容
+- 世界观、文本、数值、程序化 UI（宣纸墨色主题、水墨背景、HUD/面板）均为本项目原创。
+
+五、完整许可文本
+- Godot：https://godotengine.org/license
+- gdext：https://github.com/godot-rust/gdext/blob/master/LICENSE
+- 各 Rust crate 许可见其 crates.io / 仓库页面。

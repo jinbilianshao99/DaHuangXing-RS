@@ -75,6 +75,19 @@ cargo build --workspace --release --locked
 > `tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path godot --import`
 > （导入会把 `res://extensions/dhx.gdextension` 写入 `.godot/extension_list.cfg`，否则 `GameSession` 类不会被注册。）
 
+## 下载与安装（v0.1.0 发行包）
+
+GitHub Release 页面 <https://github.com/jinbilianshao99/DaHuangXing-RS/releases/tag/v0.1.0> 提供：
+
+| 平台 | 文件 | 说明 |
+|---|---|---|
+| Windows x86_64 | `DaHuangXing-RS-v0.1.0-windows-x86_64-setup.exe` | NSIS 安装向导，**可选择安装目录**（默认 `%LOCALAPPDATA%\Programs\DaHuangXing-RS`），创建快捷方式与卸载程序，无需管理员权限 |
+| Linux x86_64 | `DaHuangXing-RS-v0.1.0-linux-x86_64-installer.sh` | 自解压安装器：交互式询问目录或 `--dir <目录> --yes`（默认 `~/.local/share/DaHuangXing-RS`），创建桌面项与 `~/.local/bin/dahuangxing-rs` |
+| Linux 免安装 | `DaHuangXing-RS-v0.1.0-linux-x86_64.tar.gz` | 解压后运行 `DaHuangXing-RS/DaHuangXing-RS.x86_64` |
+| 校验 | `SHA256SUMS.txt` | SHA-256 校验值 |
+
+Web（Wasm）与 macOS 包本版不提供。安装细节、构建步骤与验证记录见 `docs/RELEASE.md`。
+
 ## 快速开始
 
 ```powershell

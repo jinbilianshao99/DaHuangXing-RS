@@ -26,7 +26,13 @@
 
 ## 正在进行的任务
 
-- 无（M1 范围内的工作已收口）。
+- 无（M1 范围内的工作已收口；发行包与 GitHub 发布见 `docs/RELEASE.md`）。
+
+## 发行（2026-12-19 追加）
+
+- 已生成并实测安装包：Windows NSIS（可指定安装目录）、Linux 自解压安装器（可 `--dir` 指定目录）与 Linux 免安装 tar.gz；校验文件 `SHA256SUMS.txt`。
+- 导出 Windows/Linux 可执行文件均通过 `--headless -- --selftest`（`DHX_SELFTEST_OK`）；Linux 版在 WSL Ubuntu-24.04 无头运行验证。
+- 已创建 GitHub 仓库 `jinbilianshao99/DaHuangXing-RS` 并推送 `main`，发布 Release `v0.1.0`。
 
 ## 未完成任务（M2+ 及本轮未做的设计稿事项）
 

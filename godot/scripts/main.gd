@@ -16,13 +16,96 @@ var _menu_panels: Control
 func _ready() -> void:
 	_register_actions()
 	session = GameSession.new()
-	var data_dir := ProjectSettings.globalize_path("res://data")
+	var data_dir := _resolve_data_dir()
 	var saves_dir := ProjectSettings.globalize_path("user://saves")
+	if OS.get_cmdline_user_args().has("--selftest"):
+		_run_selftest(data_dir)
+		return
 	var setup_res: Dictionary = _parse_dict(session.setup(data_dir, saves_dir))
 	if not bool(setup_res.get("ok", false)):
 		_show_setup_error(_err_message(setup_res))
 		return
 	_show_menu()
+
+## 内容目录：编辑器内为 res://data；导出版为可执行文件同级的 data/ 目录。
+func _resolve_data_dir() -> String:
+	var project_data := ProjectSettings.globalize_path("res://data")
+	if DirAccess.dir_exists_absolute(project_data):
+		return project_data
+	var exe_data := OS.get_executable_path().get_base_dir().path_join("data")
+	if DirAccess.dir_exists_absolute(exe_data):
+		return exe_data
+	return project_data
+
+## 发行包自检（无头）：可执行文件 --headless -- --selftest
+## 验证内容加载、建局、存档、读档往返，输出 DHX_SELFTEST_OK / DHX_SELFTEST_FAIL 后退出。
+func _run_selftest(data_dir: String) -> void:
+	var save_root := ProjectSettings.globalize_path("user://selftest-saves")
+	_remove_dir_recursive(save_root)
+	var setup_res: Dictionary = _parse_dict(session.setup(data_dir, save_root))
+	if not bool(setup_res.get("ok", false)):
+		print("DHX_SELFTEST_FAIL setup: ", _err_message(setup_res))
+		get_tree().quit(1)
+		return
+	var profile := {
+		"name": "Selftest",
+		"origin": "cultivation_clan",
+		"age": 18,
+		"spiritual_root": {"kind": "single", "element": "wood"},
+		"attributes": {"constitution": 60, "comprehension": 50, "luck": 50, "spirit_sense": 50, "charisma": 50},
+	}
+	var ng: Dictionary = _parse_dict(session.new_game(2026, JSON.stringify(profile)))
+	if not bool(ng.get("ok", false)):
+		print("DHX_SELFTEST_FAIL new_game: ", _err_message(ng))
+		get_tree().quit(1)
+		return
+	var v0: Dictionary = ng.get("view", {})
+	var save_res: Dictionary = _parse_dict(session.request_save(1))
+	if not bool(save_res.get("ok", false)):
+		print("DHX_SELFTEST_FAIL save: ", _err_message(save_res))
+		get_tree().quit(1)
+		return
+	var load_res: Dictionary = _parse_dict(session.load_game(1))
+	if not bool(load_res.get("ok", false)):
+		print("DHX_SELFTEST_FAIL load: ", _err_message(load_res))
+		get_tree().quit(1)
+		return
+	var v1: Dictionary = load_res.get("view", {})
+	var p0: Dictionary = v0.get("player", {})
+	var p1: Dictionary = v1.get("player", {})
+	var ok: bool = str(v1.get("map", "")) == "map.shidengdu" \
+		and str(p1.get("name", "")) == "Selftest" \
+		and int(p1.get("hp", 0)) == int(p0.get("hp", -1)) \
+		and int(v1.get("tick", -1)) == int(v0.get("tick", -2)) \
+		and bool(save_res.get("ok", false))
+	_remove_dir_recursive(save_root)
+	if ok:
+		print("DHX_SELFTEST_OK digest=%s map=%s hp=%d tick=%d generation=%d" % [
+			str(setup_res.get("digest", "")), str(v1.get("map", "")), int(p1.get("hp", 0)),
+			int(v1.get("tick", 0)), int(save_res.get("generation", 0))])
+		get_tree().quit(0)
+	else:
+		print("DHX_SELFTEST_FAIL verify: view mismatch")
+		get_tree().quit(1)
+
+func _remove_dir_recursive(path: String) -> void:
+	if not DirAccess.dir_exists_absolute(path):
+		return
+	var d := DirAccess.open(path)
+	if d == null:
+		return
+	d.list_dir_begin()
+	var name := d.get_next()
+	while name != "":
+		if name != "." and name != "..":
+			var full := path.path_join(name)
+			if d.current_is_dir():
+				_remove_dir_recursive(full)
+			else:
+				d.remove(full)
+		name = d.get_next()
+	d.list_dir_end()
+	DirAccess.remove_absolute(path)
 
 func _exit_tree() -> void:
 	if session != null:
@@ -255,7 +338,7 @@ func _show_setup_error(message: String) -> void:
 	var box := DhxTheme.vbox(14)
 	panel.add_child(box)
 	box.add_child(DhxTheme.label("启动失败", 30, DhxTheme.CINNABAR))
-	box.add_child(DhxTheme.label("无法加载内容数据（res://data）或初始化 GDExtension 会话：", 16, DhxTheme.PAPER))
+	box.add_child(DhxTheme.label("无法加载内容数据（res://data 或可执行文件同级的 data 目录）或初始化 GDExtension 会话：", 16, DhxTheme.PAPER))
 	var msg := DhxTheme.label(message, 16, DhxTheme.GOLD)
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(msg)

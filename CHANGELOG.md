@@ -6,6 +6,14 @@
 
 > 状态说明：代码、测试与实机验证均在本机完成；版本尚未发布/打 tag，未推送远程。
 
+### 发行产物（GitHub Release v0.1.0）
+
+- Windows x86_64：`DaHuangXing-RS-v0.1.0-windows-x86_64-setup.exe`（NSIS 安装向导，可指定安装目录，快捷方式/卸载/注册表项）。
+- Linux x86_64：`DaHuangXing-RS-v0.1.0-linux-x86_64-installer.sh`（自解压安装器，可 `--dir` 指定目录，桌面项/软链接/卸载脚本）、`DaHuangXing-RS-v0.1.0-linux-x86_64.tar.gz`（免安装）。
+- `SHA256SUMS.txt`。
+- 导出版新增 `--headless -- --selftest` 自检；`main.gd` 在导出版从可执行文件同级 `data/` 读取内容定义。
+- 不提供 Web（gdext 0.5.6 不支持 Wasm）与 macOS 包。
+
 ### 新增
 
 - **工程**：Cargo workspace（resolver 3，Edition 2024，`rust-toolchain.toml` 固定 1.100.1）、`.gitignore`、`REQUIREMENTS.md`、`scripts/`（`gen_maps.py`、`sync_data.ps1`、`build_extension.ps1`、`check.ps1`、`run_godot.ps1`）。

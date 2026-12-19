@@ -33,6 +33,13 @@
 | `fixtures/m1.replay.json` | 回放夹具（不要用 `simulate --out` 覆盖它） |
 | `tools/godot/`、`artifacts/` | 便携版 Godot 与 E2E 截图（均被 `.gitignore` 忽略） |
 
+## 3.1 发行与安装（追加）
+
+- 发行包构建：`scripts/build_release.ps1`（导出 → `scripts/package_release.py` → NSIS/Linux 安装器 → 自检）；安装说明与验证见 `docs/RELEASE.md`。
+- 导出预设：`godot/export_presets.cfg`（Windows Desktop / Linux，排除 `tests/*`，内嵌 PCK）。
+- 安装器源码：`installers/windows/DaHuangXing-RS.nsi`、`installers/linux/installer_header.sh`、`installers/README-release.txt`、`installers/THIRD_PARTY_NOTICES.txt`。
+- GitHub：`https://github.com/jinbilianshao99/DaHuangXing-RS`，Release `v0.1.0`。
+
 ## 4. 当前阻塞问题
 
 无硬阻塞。待用户决策/外部条件：
