@@ -14,11 +14,13 @@ func _initialize() -> void:
 	print("== dhx smoke test ==")
 	var session = GameSession.new()
 	check(session != null, "GameSession class instantiated")
-	check(session.version() == "0.2.0", "bridge version")
+	check(session.version() == "0.8.0", "bridge version")
 	var data_dir := ProjectSettings.globalize_path("res://data")
 	var saves_root := ProjectSettings.globalize_path("user://dhx-smoke-saves")
 	var setup_res: Dictionary = JSON.parse_string(session.setup(data_dir, saves_root))
 	check(setup_res.get("ok", false), "content setup: %s" % str(setup_res))
+	check(int(setup_res.get("report", {}).get("enemies", 0)) == 8, "content reports eight enemies (incl. ember fox & iron golem)")
+	check(int(setup_res.get("report", {}).get("recipes", 0)) == 5 and int(setup_res.get("report", {}).get("items", 0)) == 31, "content reports 5 recipes and 31 items")
 	var options: Dictionary = JSON.parse_string(session.creation_options())
 	check(options.get("origins", []).size() == 5, "creation options list 5 origins")
 
@@ -34,11 +36,27 @@ func _initialize() -> void:
 	var view: Dictionary = new_res.get("view", {})
 	check(view.get("map", "") == "map.shidengdu", "starts in 石灯渡")
 	check(int(view.get("player", {}).get("hp", 0)) == 340, "derived hp from attributes (got %s)" % str(view.get("player", {}).get("hp", -1)))
-	check(view.get("skills", []).size() == 5, "five skills exposed")
+	check(view.get("skills", []).size() == 8, "eight skills exposed")
+	var prod: Dictionary = view.get("production", {})
+	check((prod.get("recipes", []) as Array).size() == 5 and prod.get("job", null) == null, "production view exposes 5 recipes and no job initially")
+	var skill_ids: Array = []
+	for sk in view.get("skills", []):
+		skill_ids.append(str(sk.get("id", "")))
+	check("skill.metal.gengjin" in skill_ids and "skill.water.xuanbing" in skill_ids and "skill.wood.rejuvenation" in skill_ids, "new M2 skills exposed")
 	check(view.get("inventory", []).size() == 2, "starting kit in inventory")
+	var yinqi_view: Dictionary = {}
+	for tv in view.get("player", {}).get("techniques", []):
+		if str((tv as Dictionary).get("id", "")) == "tech.yinqi":
+			yinqi_view = tv
+	check(str(yinqi_view.get("combat_summary", "")) == "灵力上限+20", "technique view exposes combat passive summary")
+	check(int(yinqi_view.get("proficiency", -1)) == 0 and str(yinqi_view.get("mastery_label", "")) == "入门" and int(yinqi_view.get("mastery_next_threshold", 0)) == 60 and int(yinqi_view.get("mastery_bonus_bp", 0)) == 10000, "technique view exposes entry mastery fields")
 
+	var halls: Dictionary = JSON.parse_string(session.get_sects())
+	check(halls.halls.size()==2 and halls.member==null,"two autonomous halls and no compulsory membership")
+	var journal: Dictionary = JSON.parse_string(session.get_village())
+	check(journal.residents.size()==7 and journal.reserved<=journal.grain,"journal and grain reservations")
 	var map: Dictionary = JSON.parse_string(session.get_map())
-	check(map.get("id", "") == "map.shidengdu" and map.get("tiles", []).size() == 30, "map view has 30 rows")
+	check(map.get("id", "") == "map.shidengdu" and map.get("tiles", []).size() == 52, "map view has 52 rows")
 
 	# Move north for 30 ticks then check position changed.
 	var cmd: Dictionary = JSON.parse_string(session.enqueue_command(JSON.stringify({"type": "move", "dx": 0, "dy": -1})))
@@ -61,7 +79,7 @@ func _initialize() -> void:
 	var setup2: Dictionary = JSON.parse_string(session2.setup(data_dir, saves_root))
 	check(setup2.get("ok", false), "second session setup")
 	var load_res: Dictionary = JSON.parse_string(session2.load_game(1))
-	check(load_res.get("ok", false), "load_game slot 1: %s" % str(load_res))
+	check(bool(load_res.get("ok", false)), "load_game slot 1 ok")
 	var v3: Dictionary = load_res.get("view", {})
 	check(v3.get("tick", 0) == v2.get("tick", -1), "tick restored after reload")
 	check(v3.get("player", {}).get("name", "") == "林青", "player name restored")
@@ -69,6 +87,24 @@ func _initialize() -> void:
 	var events: Array = JSON.parse_string(session2.drain_events(64))
 	check(events is Array, "drain_events returns JSON array")
 	session2.shutdown()
+
+	# 复用旧版实际生成的清单与校验和，只在隔离的测试槽位写入新一代。
+	var legacy_root := ProjectSettings.globalize_path("user://dhx-smoke-legacy")
+	var slot := legacy_root.path_join("slots/slot_1")
+	var fixtures := ProjectSettings.globalize_path("res://../fixtures")
+	check(DirAccess.make_dir_recursive_absolute(slot.path_join("generations/2")) == OK, "prepare migration directory")
+	check(DirAccess.copy_absolute(fixtures.path_join("v070.manifest.json"),slot.path_join("manifest.json")) == OK,"copy legacy manifest")
+	check(DirAccess.copy_absolute(fixtures.path_join("v070.world.json"),slot.path_join("generations/2/world.json")) == OK,"copy legacy payload")
+	var migration := GameSession.new()
+	var setup_old: Dictionary = JSON.parse_string(migration.setup(data_dir, legacy_root))
+	check(setup_old.get("ok",false),"legacy store opens")
+	var old: Dictionary = JSON.parse_string(migration.load_game(1))
+	check(old.get("ok",false) and old.get("view",{}).get("player",{}).get("copper") == 493,"0.7.0 slot and checksum load")
+	if old.get("ok",false):
+		var written: Dictionary = JSON.parse_string(migration.request_save(2))
+		var reread: Dictionary = JSON.parse_string(migration.load_game(2))
+		check(written.get("ok",false) and reread.get("ok",false) and reread.view.tick == old.view.tick,"migrated save round trip")
+	migration.shutdown()
 
 	print("== smoke result: %d failures ==" % failures)
 	quit(0 if failures == 0 else 1)

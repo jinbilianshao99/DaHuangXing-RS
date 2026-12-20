@@ -108,6 +108,86 @@ max = 1
 chance_bp = 10000
 
 [[enemies]]
+id = "enemy.ember_fox"
+name = "赤焰妖狐"
+desc = "栖于林间北侧的火行妖狐，远远喷吐火弹灼烧敌人；水克火，寒潮可制。"
+kind = "ranged"
+element = "fire"
+max_hp = 110
+attack = 20
+defense = 5
+move_speed = 36
+radius = 300
+aggro_radius = 8500
+attack_range = 5600
+attack_cooldown_ticks = 115
+windup_ticks = 22
+recovery_ticks = 12
+damage_multiplier_bp = 10500
+projectile_speed = 175
+projectile_lifetime_ticks = 46
+projectile_radius = 260
+keep_distance = 3800
+copper = 20
+sprite = "ember_fox"
+
+[enemies.status]
+kind = "burn"
+chance_bp = 7500
+damage_per_sec = 5
+duration_ticks = 180
+
+[[enemies.loot]]
+item = "item.ember_fur"
+min = 1
+max = 1
+chance_bp = 7000
+
+[[enemies.loot]]
+item = "item.potion_mana"
+min = 1
+max = 1
+chance_bp = 3000
+
+[[enemies.loot]]
+item = "item.spirit_stone"
+min = 1
+max = 1
+chance_bp = 2500
+
+[[enemies]]
+id = "enemy.iron_golem"
+name = "玄铁残傀"
+desc = "遗落林间南侧的古战傀儡，金铁之躯防御极高、步伐迟缓；火克金，以火法破甲。"
+kind = "melee"
+element = "metal"
+max_hp = 220
+attack = 24
+defense = 22
+move_speed = 26
+radius = 420
+aggro_radius = 6500
+attack_range = 1600
+attack_cooldown_ticks = 120
+windup_ticks = 28
+recovery_ticks = 18
+damage_multiplier_bp = 11500
+copper = 28
+sprite = "iron_golem"
+
+[[enemies.loot]]
+item = "item.golem_core"
+min = 1
+max = 1
+chance_bp = 10000
+
+[[enemies.loot]]
+item = "item.spirit_stone"
+min = 1
+max = 1
+chance_bp = 5000
+
+[[enemies]]
 id = "enemy.boss.wolf_king"
 name = "黑风狼王"
 desc = "盘踞黑风林深处的狼王，半血后狂暴，会蓄力扑击与震地。"
@@ -166,7 +246,67 @@ max = 1
 chance_bp = 10000
 
 [[enemies.loot]]
+item = "item.manual_changchun"
+min = 1
+max = 1
+chance_bp = 10000
+
+[[enemies.loot]]
 item = "item.iron_helm"
+min = 1
+max = 1
+chance_bp = 10000
+
+[[enemies]]
+id = "enemy.disciple_jianhe"
+name = "青玄剑宗 · 陆停云"
+desc = "驻守雾汀谷的传功弟子，受到袭击后迎战。"
+kind = "melee"
+element = "metal"
+max_hp = 300
+attack = 26
+defense = 8
+move_speed = 44
+radius = 320
+aggro_radius = 6000
+attack_range = 1650
+attack_cooldown_ticks = 72
+windup_ticks = 17
+recovery_ticks = 12
+damage_multiplier_bp = 11500
+copper = 0
+sin_reward = 30
+sprite = "disciple_jianhe"
+
+[[enemies.loot]]
+item = "item.manual_jianhe"
+min = 1
+max = 1
+chance_bp = 10000
+
+[[enemies]]
+id = "enemy.disciple_bailu"
+name = "百草灵谷 · 沈青萝"
+desc = "驻守雾汀谷的传功弟子，受到袭击后迎战。"
+kind = "melee"
+element = "wood"
+max_hp = 360
+attack = 21
+defense = 8
+move_speed = 44
+radius = 320
+aggro_radius = 6000
+attack_range = 1650
+attack_cooldown_ticks = 72
+windup_ticks = 17
+recovery_ticks = 12
+damage_multiplier_bp = 11500
+copper = 0
+sin_reward = 30
+sprite = "disciple_bailu"
+
+[[enemies.loot]]
+item = "item.manual_bailu"
 min = 1
 max = 1
 chance_bp = 10000

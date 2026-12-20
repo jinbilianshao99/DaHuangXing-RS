@@ -57,10 +57,66 @@ damage_per_sec = 5
 duration_ticks = 180
 
 [[skills]]
+id = "skill.water.xuanbing"
+name = "玄水寒潮"
+desc = "玄水化作寒潮，触敌炸开并迟滞范围内敌人；水克火，可破火印。"
+hotkey = "V"
+element = "water"
+mana_cost = 15
+cooldown_ticks = 170
+windup_ticks = 16
+recovery_ticks = 10
+damage_multiplier_bp = 12000
+[skills.effect]
+type = "projectile"
+speed = 200
+lifetime_ticks = 46
+radius = 280
+aoe_radius = 1400
+[skills.status]
+kind = "chill"
+chance_bp = 10000
+damage_per_sec = 0
+duration_ticks = 180
+
+[[skills]]
+id = "skill.metal.gengjin"
+name = "庚金剑气"
+desc = "凝金灵为一道贯日剑虹，贯穿直线上的敌人；金克木，可破招打断。"
+hotkey = "T"
+element = "metal"
+mana_cost = 16
+cooldown_ticks = 150
+windup_ticks = 14
+recovery_ticks = 12
+damage_multiplier_bp = 14500
+[skills.effect]
+type = "beam"
+range = 8000
+width = 420
+
+[[skills]]
+id = "skill.wood.rejuvenation"
+name = "回春诀"
+desc = "引木灵生发，回复气血并驱散中毒、灼烧与寒滞。"
+hotkey = "X"
+element = "wood"
+mana_cost = 22
+cooldown_ticks = 360
+windup_ticks = 10
+recovery_ticks = 8
+damage_multiplier_bp = 1
+[skills.effect]
+type = "heal"
+base = 45
+spirit_bp = 12000
+
+[[skills]]
 id = "skill.support.spirit_shield"
 name = "灵盾术"
-desc = "以灵力凝成护盾，吸收伤害后破碎。"
+desc = "以土灵凝成护盾，吸收伤害后破碎。"
 hotkey = "R"
+element = "earth"
 mana_cost = 15
 cooldown_ticks = 300
 windup_ticks = 6

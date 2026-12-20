@@ -138,11 +138,45 @@ pub enum Command {
     /// The simulation validates prerequisites, advances world time by the 耗日 and
     /// resolves success/failure atomically.
     Breakthrough,
-    /// 闭关：批量推进世界 `days` 日（每日打坐修炼，世界事件照常结算）。
+    /// 闭关：批量推进世界 `days` 日（每日消耗一株灵草，世界生计照常结算）。
     /// 重要事件（寿命将尽、受伤、境界变化）会提前结束闭关。
     AdvanceWorld {
         days: u32,
     },
+    /// 炼化一颗回气丹，闭关一日，获得三倍日修为。
+    RefinePill,
+    /// 在安全处休整一日，世界照常运行，不得修为。
+    RestDay,
+    /// 与身旁的传功弟子或散修遗刻交互。
+    Sect {
+        site: String,
+        action: SectAction,
+    },
+    /// 研习功法秘籍（消耗背包中的 manual 物品，习得对应功法）。
+    LearnTechnique {
+        item: u64,
+    },
+    /// 切换当前修习的功法（须已习得）。
+    SetTechnique {
+        technique: String,
+    },
+    /// 与 NPC 交谈某个话题。
+    Talk {
+        npc: String,
+        topic: String,
+    },
+    /// 请同地图、交互范围内的一位村民吃饭。
+    InviteMeal {
+        npc: String,
+    },
+    /// 在对应工位开工一份配方（材料与铜钱由模拟托管）。
+    StartCraft {
+        recipe: String,
+    },
+    /// 取消进行中的生产并全额返还托管材料与铜钱；已完工待领取时不可取消。
+    CancelCraft,
+    /// 在对应工位领取已完工的产物（背包不足则保留待领取）。
+    ClaimCraft,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -173,4 +207,16 @@ mod tests {
         assert!(SlotKind::Accessory.accepts(EquipSlot::Accessory2));
         assert!(!SlotKind::Accessory.accepts(EquipSlot::Head));
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SectAction {
+    Join,
+    Donate,
+    Study,
+    Leave,
+    Attack,
+    Inscribe,
+    TraceSword,
 }

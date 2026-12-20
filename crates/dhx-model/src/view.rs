@@ -27,6 +27,62 @@ pub struct ViewSnapshot {
     pub quests: Vec<QuestView>,
     pub interact: Option<InteractView>,
     pub flags: ViewFlags,
+    /// 所有 NPC 的对话信息（位置见 entities）。
+    #[serde(default)]
+    pub npcs: Vec<NpcDialogView>,
+    /// v0.6.0：工坊配方与当前托管任务。
+    #[serde(default)]
+    pub production: ProductionView,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ProductionView {
+    pub recipes: Vec<RecipeView>,
+    pub job: Option<CraftJobView>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct RecipeView {
+    pub id: String,
+    pub name: String,
+    pub desc: String,
+    pub station: String,
+    pub station_label: String,
+    pub copper_cost: u32,
+    pub duration_ticks: u32,
+    pub inputs: Vec<RecipeItemView>,
+    pub outputs: Vec<RecipeItemView>,
+    /// 背包中的材料与铜钱是否足够。
+    pub has_materials: bool,
+    /// 当前所在工位是否匹配。
+    pub at_station: bool,
+    /// 可开工（无其他任务、材料足、人在工位）。
+    pub can_start: bool,
+    pub block_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct RecipeItemView {
+    pub item: String,
+    pub name: String,
+    pub qty: u32,
+    pub owned: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct CraftJobView {
+    pub recipe_id: String,
+    pub name: String,
+    pub station: String,
+    pub station_label: String,
+    pub started_tick: u64,
+    pub ready_tick: u64,
+    pub remaining_ticks: u32,
+    pub progress_bp: i32,
+    pub ready: bool,
+    pub outputs: Vec<RecipeItemView>,
+    /// 当前工位匹配，可在完工后领取。
+    pub at_station: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -46,6 +102,13 @@ pub struct PlayerView {
     /// Spirit stone counts [下品, 中品, 上品, 极品].
     #[serde(default)]
     pub spirit_stones: [u32; 4],
+    /// 已习得与可习得的功法列表（M4）。
+    #[serde(default)]
+    pub techniques: Vec<TechniqueView>,
+    #[serde(default)]
+    pub active_technique: Option<String>,
+    #[serde(default)]
+    pub active_technique_name: Option<String>,
     pub attributes: Attributes,
     pub hp: i32,
     pub max_hp: i32,
@@ -91,6 +154,13 @@ pub struct CultivationView {
     pub env_label: String,
     /// Cultivation gained per real second at the current rate (for UI display).
     pub rate_per_second: i64,
+    /// 当前地点、主修、灵根与悟性合算的每日收益（千分点）。
+    pub daily_gain: i64,
+    pub herb_count: u32,
+    pub pill_count: u32,
+    pub retreat_block: Option<String>,
+    pub failure_loss_bp: i32,
+    pub failure_years: u32,
     pub age_years: u32,
     pub age_minutes: u32,
     pub lifespan_years: u32,
@@ -106,6 +176,76 @@ pub struct CultivationView {
     pub breakthrough_days: u32,
     pub retreat_days_requested: u32,
     pub retreat_active: bool,
+    /// M4：是否已修习功法（未修习则打坐不产修为）。
+    #[serde(default)]
+    pub has_technique: bool,
+    #[serde(default)]
+    pub technique_name: Option<String>,
+    #[serde(default)]
+    pub technique_grade_label: Option<String>,
+    #[serde(default)]
+    pub technique_max_realm_label: Option<String>,
+    /// 当前功法是否足以完成下一次大境界冲关。
+    #[serde(default)]
+    pub technique_can_major: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct TechniqueView {
+    pub id: String,
+    pub name: String,
+    pub desc: String,
+    pub grade_label: String,
+    pub required_realm_label: String,
+    pub max_realm_label: String,
+    pub rate_multiplier_bp: i32,
+    pub requires_element: Option<String>,
+    /// 当前熟练度档位下的主修战斗被动摘要（随熟练度缩放）。
+    #[serde(default)]
+    pub combat_summary: String,
+    /// v0.7.0：累计熟练点（仅已习得功法可能非零）。
+    #[serde(default)]
+    pub proficiency: u64,
+    /// 熟练度档位索引0..=4（入门/小成/大成/圆满/化境）。
+    #[serde(default)]
+    pub mastery_rank: u8,
+    #[serde(default)]
+    pub mastery_label: String,
+    /// 下一档所需累计熟练点；化境为 null。
+    #[serde(default)]
+    pub mastery_next_threshold: Option<u64>,
+    /// 当前档位到下一档的进度（基点0..=10000）；化境为10000。
+    #[serde(default)]
+    pub mastery_progress_bp: i32,
+    /// 当前档位的被动倍率基点（10000=100%）。
+    #[serde(default)]
+    pub mastery_bonus_bp: i32,
+    /// 当前档位对主修匹配神通的灵力消耗减免。
+    #[serde(default)]
+    pub mastery_cost_discount: i32,
+    pub learned: bool,
+    pub active: bool,
+    /// 是否满足修习条件（境界/灵根）。
+    pub can_learn: bool,
+    pub block_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct NpcTopicView {
+    pub id: String,
+    pub label: String,
+    pub done: bool,
+    pub available: bool,
+    pub hint: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct NpcDialogView {
+    pub def_id: String,
+    pub name: String,
+    pub activity: String,
+    pub greeting: String,
+    pub topics: Vec<NpcTopicView>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -149,6 +289,19 @@ pub struct EntityView {
     pub interact_kind: Option<String>,
     pub label: String,
     pub hidden: bool,
+    /// NPC 当前活动（其余实体为 None）。
+    #[serde(default)]
+    pub activity: Option<String>,
+    /// 敌人身上的五行灵印（M2）；其他实体为 None。
+    #[serde(default)]
+    pub mark: Option<ElementMarkView>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ElementMarkView {
+    pub element: String,
+    pub label: String,
+    pub remaining_ticks: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -210,6 +363,9 @@ pub struct InventoryItemView {
     pub bonuses: StatBonusesView,
     pub use_text: Option<String>,
     pub value: u32,
+    /// 秘籍所传授的功法 id（kind = manual 时存在）。
+    #[serde(default)]
+    pub teaches: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

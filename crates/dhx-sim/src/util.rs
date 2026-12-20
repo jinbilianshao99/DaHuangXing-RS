@@ -166,6 +166,64 @@ pub fn in_arc(origin: Pos, aim: Vec2, target: Pos, arc_deg: i32) -> bool {
     dot * 10_000 >= threshold * dl * al
 }
 
+/// 瞬发直线（剑气）的终点：沿 `aim`（长度约 1000）前进，遇阻挡格或地图边界即止。
+/// 以 100 子单位（0.1 格）为步长采样，避免高速直线穿墙。
+pub fn beam_endpoint(
+    grid: &[Vec<TileKind>],
+    width: i32,
+    height: i32,
+    origin: Pos,
+    aim: Vec2,
+    range: i32,
+) -> Pos {
+    if aim.length() == 0 || range <= 0 {
+        return origin;
+    }
+    let steps = (range / 100).max(1);
+    let mut last = origin;
+    for k in 1..=steps {
+        let dist = i64::from(range) * i64::from(k) / i64::from(steps);
+        let cand = Pos::new(
+            origin.x + (i64::from(aim.x) * dist / 1000) as i32,
+            origin.y + (i64::from(aim.y) * dist / 1000) as i32,
+        );
+        let (tx, ty) = cand.tile();
+        if tx < 0 || ty < 0 || tx >= width || ty >= height {
+            break;
+        }
+        if grid[ty as usize][tx as usize].is_blocked() {
+            break;
+        }
+        last = cand;
+    }
+    last
+}
+
+/// 判断半径 `target_radius` 的圆形目标是否被从 `origin` 出发、长度 `end_dist`、
+/// 半宽 `half_width` 的直线剑气覆盖（`aim` 长度约 1000）。
+pub fn in_beam(
+    origin: Pos,
+    aim: Vec2,
+    end_dist: i64,
+    half_width: i32,
+    target: Pos,
+    target_radius: i32,
+) -> bool {
+    let al = aim.length();
+    if al == 0 {
+        return false;
+    }
+    let rel = origin.delta(target);
+    let along = rel.dot(aim) / al;
+    let r = i64::from(target_radius.max(0));
+    if along + r < 0 || along - r > end_dist {
+        return false;
+    }
+    let cross = (i64::from(rel.x) * i64::from(aim.y) - i64::from(rel.y) * i64::from(aim.x)).abs();
+    let perp = cross / al;
+    perp <= i64::from(half_width.max(0)) + r
+}
+
 pub fn map_grid(world: &World) -> (Vec<Vec<TileKind>>, i32, i32) {
     let m = world.resource::<CurrentMap>();
     (m.grid.clone(), m.width, m.height)
@@ -201,6 +259,45 @@ mod tests {
         let end2 = move_circle(&g, 3, 3, start, Vec2::new(900, 400), 300);
         assert!(end2.x <= 1100);
         assert!(end2.y > start.y);
+    }
+
+    #[test]
+    fn beam_stops_at_wall_and_covers_circles_in_lane() {
+        let g = grid();
+        let aim = Vec2::new(1000, 0);
+        // Row y=500 is open; wall at (1,1) is y in [1000,2000), so row y=500 passes under it.
+        assert_eq!(
+            beam_endpoint(&g, 3, 3, Pos::new(500, 500), aim, 2400),
+            Pos::new(2900, 500)
+        );
+        // Row y=1500 hits the wall at x=1000 and stops at the last open sample.
+        let blocked = beam_endpoint(&g, 3, 3, Pos::new(500, 1500), aim, 2500);
+        assert_eq!(blocked, Pos::new(900, 1500));
+        // Target directly ahead within range and lane is hit; behind and off-lane are not.
+        assert!(in_beam(
+            Pos::new(500, 500),
+            aim,
+            2500,
+            300,
+            Pos::new(2000, 700),
+            250
+        ));
+        assert!(!in_beam(
+            Pos::new(500, 500),
+            aim,
+            2500,
+            300,
+            Pos::new(2000, 1500),
+            250
+        ));
+        assert!(!in_beam(
+            Pos::new(500, 500),
+            aim,
+            2500,
+            300,
+            Pos::new(-500, 500),
+            250
+        ));
     }
 
     #[test]

@@ -27,10 +27,11 @@ use crate::rules::*;
 use crate::spawn::spawn_map_entities;
 use crate::systems::{
     sys_apply_commands, sys_clock, sys_deaths, sys_enemy_ai, sys_meditate, sys_pickup,
-    sys_player_cast, sys_player_move, sys_projectiles, sys_revision, sys_statuses,
+    sys_player_cast, sys_player_move, sys_production, sys_projectiles, sys_revision, sys_statuses,
 };
 use crate::util::tile_center;
 use crate::view::{build_map_view, build_view};
+use crate::village::Village;
 
 /// The authoritative game session.
 pub struct Game {
@@ -53,7 +54,9 @@ fn build_schedule() -> Schedule {
             sys_pickup,
             sys_meditate,
             sys_cultivate,
+            crate::systems::sys_npc_ai,
             sys_clock,
+            sys_production,
             sys_revision,
         )
             .chain(),
@@ -62,6 +65,19 @@ fn build_schedule() -> Schedule {
 }
 
 impl Game {
+    /// Only the shipped 0.7 → 0.8 pair is additive. All old positions and IDs remain valid.
+    pub fn accepts_content(registry: &ContentRegistry, data: &SaveData) -> bool {
+        const V070: &str = "9a09f3a5f252b7bcd1631649090cdc3fa7f9768c348ba3370bdb4787921dacf0";
+        const V080: &str = "be6553d736799e434c3959579cc2db72a81ee41b2b5d130d107d7d65925c92cf";
+        data.content_digest == registry.digest
+            || (data.game_version == "0.7.0"
+                && data.content_digest == V070
+                && registry.digest == V080
+                && data.village.is_none()
+                && data.harvest_until.is_empty()
+                && data.sects == Default::default())
+    }
+
     /// Create a fresh world for the given character profile.
     pub fn new(
         registry: Arc<ContentRegistry>,
@@ -74,8 +90,12 @@ impl Game {
         world.insert_resource(ClockRes {
             tick: 0,
             world_minute: 480,
-            sub_ticks: 0,
         });
+        world.insert_resource(Village::new(
+            &registry,
+            world.resource::<ClockRes>().world_minute,
+        ));
+        world.insert_resource(crate::sect::Sects::restore(Default::default())?);
         world.insert_resource(WorldSeedRes(seed));
         world.insert_resource(IdAlloc {
             next_entity: 100_000,
@@ -141,12 +161,17 @@ impl Game {
             facing: Vec2::new(0, 1000),
             cultivation: Cultivation::new(profile.age),
             spirit_stones: [0; 4],
-            cultivation_frac: 0,
-            last_cultivate_tick: 0,
             retreat_days: 0,
             retreat_days_done: 0,
+            learned_techniques: Vec::new(),
+            active_technique: None,
+            topic_flags: Vec::new(),
+            craft_job: None,
+            technique_proficiency: BTreeMap::new(),
         };
         world.insert_resource(CultivationLog::default());
+        world.insert_resource(HarvestTimes::default());
+        world.insert_resource(NpcStatesCache::default());
         world.insert_resource(pd);
 
         let start_map = registry
@@ -202,7 +227,7 @@ impl Game {
                 data.save_schema, SAVE_SCHEMA_VERSION
             )));
         }
-        if data.content_digest != registry.digest {
+        if !Self::accepts_content(&registry, data) {
             return Err(SimError::InvalidSave(
                 "内容版本与存档不一致（content_digest 不匹配）".to_string(),
             ));
@@ -215,8 +240,13 @@ impl Game {
         world.insert_resource(ClockRes {
             tick: data.tick,
             world_minute: data.world_minute,
-            sub_ticks: 0,
         });
+        world.insert_resource(Village::restore(
+            &registry,
+            data.world_minute,
+            data.village.as_ref(),
+        )?);
+        world.insert_resource(crate::sect::Sects::restore(data.sects.clone())?);
         world.insert_resource(WorldSeedRes(data.world_seed));
         world.insert_resource(IdAlloc {
             next_entity: data.next_entity_id.max(100_000),
@@ -256,7 +286,23 @@ impl Game {
         });
 
         let bonus = equipment_bonuses(&registry, &data.player.equipment, &data.player.inventory);
-        let (max_hp, max_mp, stats) = derived_stats(data.player.attributes, &bonus);
+        let proficiency_rules = registry.proficiency();
+        let active_combat = active_technique_def(
+            &registry,
+            data.player.active_technique.as_deref(),
+            &data.player.learned_techniques,
+        )
+        .map(|t| {
+            let points = data
+                .player
+                .technique_proficiency
+                .get(&t.id)
+                .copied()
+                .unwrap_or(0);
+            active_scaled_combat(t, points, proficiency_rules)
+        });
+        let (max_hp, max_mp, stats) =
+            derived_stats_with_technique(data.player.attributes, &bonus, active_combat.as_ref());
         let pd = PlayerData {
             name: data.player.name.clone(),
             origin: data.player.origin,
@@ -297,13 +343,60 @@ impl Game {
                     lifespan_death_fired: false,
                 }),
             spirit_stones: data.player.spirit_stones,
-            cultivation_frac: 0,
-            last_cultivate_tick: 0,
             retreat_days: 0,
             retreat_days_done: 0,
+            learned_techniques: data.player.learned_techniques.clone(),
+            active_technique: data.player.active_technique.clone(),
+            topic_flags: data.player.topic_flags.clone(),
+            craft_job: data.player.craft_job.clone().filter(|job| {
+                registry.recipe(&job.recipe_id).is_some()
+                    && job.ready_tick >= job.started_tick
+                    && job.ready_tick.saturating_sub(job.started_tick)
+                        == u64::from(
+                            registry
+                                .recipe(&job.recipe_id)
+                                .map(|r| r.duration_ticks)
+                                .unwrap_or(0),
+                        )
+            }),
+            technique_proficiency: data
+                .player
+                .technique_proficiency
+                .iter()
+                .filter(|(id, _)| {
+                    data.player.learned_techniques.iter().any(|x| x == *id)
+                        && registry.technique(id).is_some()
+                })
+                .map(|(id, pts)| (id.clone(), (*pts).min(proficiency_rules.cap())))
+                .collect(),
         };
         world.insert_resource(CultivationLog::default());
+        let mut harvest = HarvestTimes::default();
+        for site in registry.maps().iter().flat_map(|map| &map.interactables) {
+            if let Some(h) = &site.harvest
+                && let Some(&until) = data.harvest_until.get(&site.id)
+                && until > data.world_minute
+            {
+                if until - data.world_minute > u64::from(h.regrow_minutes) {
+                    return Err(SimError::InvalidSave(format!(
+                        "采集点 {} 再生期限越界",
+                        site.id
+                    )));
+                }
+                harvest.0.insert(site.id.clone(), until);
+            }
+        }
+        world.insert_resource(harvest);
+        world.insert_resource(NpcStatesCache::default());
         world.insert_resource(pd);
+        {
+            let mut cache = world.resource_mut::<NpcStatesCache>();
+            for row in &data.npcs {
+                cache
+                    .states
+                    .insert((row.map.clone(), row.def_id.clone()), row.clone());
+            }
+        }
 
         let grid = ContentRegistry::map_grid(&map_def);
         world.insert_resource(CurrentMap {
@@ -319,7 +412,16 @@ impl Game {
                 Position(data.player.pos),
                 Facing(data.player.facing),
                 Vitals {
-                    hp: data.player.hp.clamp(1, max_hp),
+                    hp: if data
+                        .player
+                        .cultivation
+                        .as_ref()
+                        .is_some_and(|c| c.lifespan_death_fired)
+                    {
+                        0
+                    } else {
+                        data.player.hp.clamp(1, max_hp)
+                    },
                     max_hp,
                     mp: data.player.mp.clamp(0, max_mp),
                     max_mp,
@@ -362,6 +464,15 @@ impl Game {
 
     /// Advance exactly one fixed logic tick (1/60 s).
     pub fn step(&mut self) {
+        if self
+            .world
+            .resource::<PlayerData>()
+            .cultivation
+            .lifespan_death_fired
+        {
+            self.world.resource_mut::<PendingCommands>().queue.clear();
+            return;
+        }
         self.schedule.run(&mut self.world);
     }
 
@@ -409,6 +520,16 @@ impl Game {
 
     pub fn view(&mut self) -> ViewSnapshot {
         build_view(&mut self.world)
+    }
+
+    /// 当前地图村民的生计、近期账目和请客条件，按需查询。
+    pub fn village_view(&mut self) -> dhx_model::village::VillageView {
+        crate::village::view(&mut self.world)
+    }
+
+    /// 两处分院的库存、修行和玩家师承。
+    pub fn sect_view(&self) -> dhx_model::save::SectLedger {
+        self.world.resource::<crate::sect::Sects>().0.clone()
     }
 
     pub fn map_view(&self) -> MapView {
@@ -511,6 +632,11 @@ impl Game {
                 equipment: pd.equipment.clone(),
                 next_item_id: pd.next_item_id,
                 spirit_stones: pd.spirit_stones,
+                learned_techniques: pd.learned_techniques.clone(),
+                active_technique: pd.active_technique.clone(),
+                topic_flags: pd.topic_flags.clone(),
+                craft_job: pd.craft_job.clone(),
+                technique_proficiency: pd.technique_proficiency.clone(),
             },
             quests,
             dead_enemies: dead,
@@ -518,6 +644,30 @@ impl Game {
             next_entity_id: self.world.resource::<IdAlloc>().next_entity,
             next_event_id: self.world.resource::<EventBus>().next_id,
             karma_ledger: self.world.resource::<KarmaLog>().ledger.clone(),
+            sects: self.sect_view(),
+            village: Some(self.world.resource::<Village>().0.clone()),
+            harvest_until: self
+                .world
+                .resource::<HarvestTimes>()
+                .0
+                .iter()
+                .filter(|(_, until)| **until > c.world_minute)
+                .map(|(id, until)| (id.clone(), *until))
+                .collect(),
+            npcs: {
+                let cur = self.world.resource::<CurrentMap>().id.clone();
+                let mut rows: Vec<dhx_model::save::NpcStateSave> = self
+                    .world
+                    .resource::<NpcStatesCache>()
+                    .states
+                    .values()
+                    .filter(|s| s.map != cur)
+                    .cloned()
+                    .collect();
+                rows.extend(crate::spawn::active_routes(&self.world));
+                rows.sort_by(|a, b| (&a.map, &a.def_id).cmp(&(&b.map, &b.def_id)));
+                rows
+            },
         }
     }
 

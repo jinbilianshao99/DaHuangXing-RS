@@ -1,8 +1,8 @@
 extends SceneTree
 ## 实机 GUI 端到端验收（窗口模式，真实输入事件经 Input.parse_input_event 注入）：
 ## 主菜单 → 建角 → 石灯渡走到悬赏板按 G 接榜 → 过桥进黑风林 →
-## 真实 WASD/鼠标瞄准/Q E R F/LMB 战斗并击败黑风狼王 → 拾取穿戴 → 返回领奖 →
-## K 面板保存到槽位 1 → Esc 暂停返回主菜单 → 读取存档恢复。
+## 真实 WASD/鼠标瞄准/Q E R F T V X/LMB 战斗并击败黑风狼王 → 拾取穿戴 → 返回领奖 →
+## 验证道法图鉴、剑气与五行连携实际表现；K 面板保存到槽位 1 → Esc 暂停返回主菜单 → 读取存档恢复。
 ## 全程截取画面到 artifacts/screenshots/，退出码 0/1。
 
 const SUB_PER_PX := 1000.0 / 32.0
@@ -11,6 +11,9 @@ const SKILL_Q := "skill.sword.qingyuan"
 const SKILL_E := "skill.fire.fireball"
 const SKILL_R := "skill.support.spirit_shield"
 const SKILL_F := "skill.movement.dun"
+const SKILL_T := "skill.metal.gengjin"
+const SKILL_V := "skill.water.xuanbing"
+const SKILL_X := "skill.wood.rejuvenation"
 
 var failures := 0
 var main: Node
@@ -21,6 +24,11 @@ var _shots_dir := ""
 var _verbose := false
 var _fight_frames := 0
 var _shots: Array[String] = []
+## 最近一次看到的黑风狼王位置（像素），用于击杀后走到尸身处拾取掉落。
+var _last_boss_px := Vector2(-1.0, -1.0)
+var _shot_beam := false
+var _shot_reaction := false
+const FIGHT_STALL_LIMIT := 180
 
 func check(cond: bool, msg: String) -> void:
 	if cond:
@@ -183,11 +191,23 @@ func _enabled_buttons(text: String) -> Array:
 			out.append(b)
 	return out
 
+## 若按钮位于滚动区内，先把它滚入可视区再点击（行囊/装备区在 720p 下有界滚动）。
+func _reveal_in_scroll(btn: Button) -> void:
+	var n: Node = btn.get_parent()
+	while n != null:
+		if n is ScrollContainer:
+			(n as ScrollContainer).ensure_control_visible(btn)
+			await process_frame
+			await process_frame
+			return
+		n = n.get_parent()
+
 func _click_button(text: String, nth: int = 0) -> bool:
 	var b := _find_button(text, nth)
 	if b == null:
 		print("  !! button not found: ", text, " #", nth)
 		return false
+	await _reveal_in_scroll(b)
 	var center := b.get_global_rect().get_center()
 	await _click_at(center)
 	await process_frame
@@ -204,6 +224,7 @@ func _click_button_until(text: String, cond: Callable, tries: int = 4, nth: int 
 		if b.disabled:
 			print("  !! button disabled: ", text)
 			return false
+		await _reveal_in_scroll(b)
 		var rect := b.get_global_rect()
 		await _click_at(rect.get_center())
 		await _frames(6)
@@ -237,6 +258,13 @@ func _player_px() -> Vector2:
 	var pos: Dictionary = p.get("pos", {})
 	return Vector2(float(pos.get("x", 0)), float(pos.get("y", 0))) / SUB_PER_PX
 
+func _npc_px(def_id: String) -> Vector2:
+	var entities: Array = _view().get("entities", [])
+	for e in entities:
+		if e is Dictionary and str((e as Dictionary).get("kind", "")) == "npc" and str((e as Dictionary).get("def_id", "")) == def_id:
+			return _sub_px((e as Dictionary).get("pos", {}))
+	return Vector2(-1.0, -1.0)
+
 func _tile_px(tile: Vector2i) -> Vector2:
 	return Vector2(float(tile.x) * 32.0 + 16.0, float(tile.y) * 32.0 + 16.0)
 
@@ -267,6 +295,7 @@ func _close_panel() -> void:
 func _run() -> void:
 	var packed: PackedScene = load("res://scenes/main.tscn")
 	main = packed.instantiate()
+	main.saves_path = "user://dhx-e2e-saves"
 	root.add_child(main)
 	await _frames(4)
 	check(main.get_menu_screen() != null, "主菜单已显示")
@@ -326,8 +355,52 @@ func _run() -> void:
 	var aim_now: Dictionary = _view().get("player", {}).get("aim", {})
 	check(float(aim_now.get("x", 0)) > 0.0, "鼠标瞄准方向生效 (aim=%s)" % str(aim_now))
 
+	# ---- M2：按 B 打开道法图鉴，确认八式神通与面板不越出 720p ----
+	await _tap_key(KEY_B)
+	await _frames(4)
+	check(_panel_open() and _panel_kind() == "codex", "按 B 打开道法图鉴 (kind=%s)" % _panel_kind())
+	var codex_grid: Variant = _panel().find_child("CodexSkillGrid", true, false)
+	check(codex_grid != null and (codex_grid as GridContainer).get_child_count() == 8, "道法图鉴列出八式神通")
+	var codex_close := _find_button("关闭 (Esc)")
+	check(codex_close != null and codex_close.get_global_rect().end.y <= 720.0 and codex_close.get_global_rect().position.y >= 0.0, "道法图鉴在 720p 内完整显示 (rect=%s)" % (str(codex_close.get_global_rect()) if codex_close != null else "null"))
+	await _shot("04b_codex")
+	await _close_panel()
+	check(not _panel_open(), "Esc 关闭道法图鉴")
+
+	# ---- M4：向村长请教引气入体之法 → 获得《引气诀》→ 行囊中研习 ----
+	var head_px := _npc_px("npc.village_head")
+	check(head_px.x > 0.0, "找到村长 NPC (pos=%s)" % str(head_px))
+	await _drive_to(head_px, 28.0, 900)
+	await _tap_key(KEY_G)
+	await _frames(5)
+	check(_panel_open() and _panel_kind() == "npc", "按 G 与村长对话打开 NPC 面板 (kind=%s)" % _panel_kind())
+	await _shot("03b_npc_dialogue")
+	var got_manual := await _click_button_until("请教引气入体之法", func() -> bool: return _has_item(_view().get("inventory", []), "item.manual_yinqi"))
+	check(got_manual and _has_item(_view().get("inventory", []), "item.manual_yinqi"), "点击话题后获得《引气诀》秘籍")
+	await _shot("03c_npc_topic_reply")
+	await _close_panel()
+	await _tap_key(KEY_N)
+	await _frames(4)
+	check(_panel_kind()=="journal","观人札记")
+	await _shot("03d_journal")
+	var wallet := int(_view().player.copper)
+	var invited := await _click_button_until("请吃饭 · 4 铜",func() -> bool: return int(_view().player.copper)==wallet-4)
+	check(invited,"请村长吃饭只扣一次铜钱")
+	await _close_panel()
+	# 行囊 → 研习《引气诀》
+	await _tap_key(KEY_I)
+	await _frames(4)
+	check(_panel_kind() == "inventory", "按 I 打开行囊面板")
+	var learned_ok := await _click_button_until("研习", func() -> bool: return bool(_view().get("player", {}).get("cultivation", {}).get("has_technique", false)))
+	check(learned_ok, "点击「研习」后习得功法（has_technique=%s）" % str(_view().get("player", {}).get("cultivation", {}).get("has_technique", false)))
+	check(str(_view().get("player", {}).get("active_technique", "")) == "tech.yinqi", "当前主修功法=引气诀")
+	check(int(_view().get("player", {}).get("max_mp", 0)) == 176, "引气诀战斗被动生效：灵力上限 176 (got %d)" % int(_view().get("player", {}).get("max_mp", 0)))
+	await _shot("03d_technique_learned")
+	await _close_panel()
+	check(not _panel_open(), "Esc 关闭行囊面板")
+
 	# ---- 走到悬赏板并接榜 ----
-	await _drive_to(_tile_px(Vector2i(21, 13)), 12.0, 900)
+	await _drive_to(_tile_px(Vector2i(40, 23)), 12.0, 900)
 	var v_near := _view()
 	var interact: Variant = v_near.get("interact", null)
 	check(interact is Dictionary and str((interact as Dictionary).get("kind", "")) == "bounty_board", "已走到悬赏板附近 (interact=%s)" % str(interact))
@@ -344,8 +417,8 @@ func _run() -> void:
 	check(not _panel_open(), "Esc 关闭悬赏面板")
 
 	# ---- 前往传送点进入黑风林 ----
-	await _drive_to(_tile_px(Vector2i(21, 14)), 10.0, 300)
-	await _drive_to(_tile_px(Vector2i(37, 14)), 14.0, 2400)
+	await _drive_to(_tile_px(Vector2i(40, 23)), 10.0, 300)
+	await _drive_to(_tile_px(Vector2i(68, 26)), 14.0, 3600)
 	check(str(_view().get("map", "")) == "map.shidengdu", "到达石桥东端传送点")
 	await _shot("08_village_portal")
 	await _tap_key(KEY_G)
@@ -357,13 +430,18 @@ func _run() -> void:
 	# ---- 黑风林：自动战斗推进（真实按键/鼠标） ----
 	var loop := await _forest_loop()
 	check(loop, "黑风林全流程完成（击败狼王并回到石灯渡）")
+	check(game.beam_log.size() > 0, "实机战斗按 T 释放庚金剑气并收到 BeamFired 事件 (n=%d)" % game.beam_log.size())
+	check(game.reaction_log.size() > 0, "实机战斗真实触发五行连携 (log=%s)" % str(game.reaction_log))
+	check(SKILL_T in game.cast_log, "权威 skill_cast 记录庚金剑气(T)成功施放")
+	check(SKILL_V in game.cast_log, "权威 skill_cast 记录玄水寒潮(V)成功施放")
+	check(SKILL_X in game.cast_log, "权威 skill_cast 记录回春诀(X)成功施放")
 	check(_quest_state() == "completed", "任务状态=completed（已击败狼王）(state=%s)" % _quest_state())
 	var v_after_boss := _view()
 	check(int(v_after_boss.get("player", {}).get("karma", 0)) >= 30, "击败首领获得功德 (karma=%d)" % int(v_after_boss.get("player", {}).get("karma", 0)))
 	check(str(v_after_boss.get("map", "")) == "map.shidengdu", "已返回石灯渡 (map=%s)" % str(v_after_boss.get("map", "")))
 
 	# ---- 回悬赏板领奖 ----
-	await _drive_to(_tile_px(Vector2i(21, 13)), 12.0, 2400)
+	await _drive_to(_tile_px(Vector2i(40, 23)), 12.0, 2400)
 	await _tap_key(KEY_G)
 	await _frames(4)
 	check(_panel_open() and _panel_kind() == "quests", "再次打开悬赏面板")
@@ -400,7 +478,18 @@ func _run() -> void:
 	await _close_panel()
 
 
-	# ---- M3 修炼：按 C 打开修炼面板 → 闭关 90 日（修为累积/自动精进）→ 关面板继续检测 ----
+	await _drive_to(_tile_px(Vector2i(36,17)),9.0,1000)
+	await _tap_key(KEY_G)
+	await _frames(5)
+	check(_view().get("map")=="map.wuting","北行进入雾汀谷")
+	for x in [18,12,24,29]:
+		await _drive_to(_tile_px(Vector2i(x,20)),9.0,1000)
+		await _tap_key(KEY_G)
+		await _frames(4)
+	await _shot("22a_wuting")
+	await _drive_to(_tile_px(Vector2i(18,20)),9.0,1000)
+	await _drive_to(_tile_px(Vector2i(18,12)),9.0,1000)
+	# ---- M3 修炼：按 C 打开修炼面板 → 闭关 7 日（修为累积/自动精进）→ 关面板继续检测 ----
 	await _tap_key(KEY_C)
 	await _frames(4)
 	check(_panel_kind() == "cultivate", "按 C 打开修炼面板")
@@ -408,30 +497,92 @@ func _run() -> void:
 	var cult_before: Dictionary = _view().get("player", {}).get("cultivation", {})
 	var pts_before := int(cult_before.get("points", 0))
 	var realm_before := str(cult_before.get("label", ""))
-	var retreat_clicked := await _click_button_until("闭关 90 日", func() -> bool: return _panel_kind() == "cultivate" and (int(_view().get("player", {}).get("cultivation", {}).get("points", 0)) != pts_before or str(_view().get("player", {}).get("cultivation", {}).get("label", "")) != realm_before))
-	check(retreat_clicked, "点击「闭关 90 日」后修为推进 (before=%s %d)" % [realm_before, pts_before])
+	var retreat_clicked := await _click_button_until("闭关 7 日", func() -> bool: return _panel_kind() == "cultivate" and (int(_view().get("player", {}).get("cultivation", {}).get("points", 0)) != pts_before or str(_view().get("player", {}).get("cultivation", {}).get("label", "")) != realm_before))
+	check(retreat_clicked, "点击「闭关 7 日」后修为推进 (before=%s %d)" % [realm_before, pts_before])
 	var cult_after: Dictionary = _view().get("player", {}).get("cultivation", {})
 	var realm_after := str(cult_after.get("label", ""))
 	check(realm_after != realm_before or int(cult_after.get("points", 0)) > pts_before, "闭关后境界/修为提升 (%s → %s)" % [realm_before, realm_after])
 	var can_bt: bool = bool(cult_after.get("can_breakthrough", false))
-	check(can_bt, "闭关后修为圆满、可冲关 (label=%s full=%s block=%s)" % [realm_after, str(cult_after.get("is_full", false)), str(cult_after.get("block_reason", null))])
-	await _shot("24_cultivation_breakthrough_ready")
+	# M4：引气诀只修到炼气九层——冲关会被功法品阶拦住
+	var block_txt := str(cult_after.get("block_reason", ""))
+	check(not can_bt and block_txt.contains("引气诀"), "引气诀不足以突破筑基，被功法上限拦下 (block=%s)" % block_txt)
+	await _shot("24_cultivation_breakthrough_blocked")
+	await _close_panel()
+	# 行囊 → 研习狼王掉落的《长春功》→ 设为主修
+	await _tap_key(KEY_I)
+	await _frames(4)
+	check(_panel_kind() == "inventory", "按 I 打开行囊面板（学第二门功法）")
+	check(_has_item(_view().get("inventory", []), "item.manual_changchun"), "击败狼王后获得《长春功》秘籍")
+	var learned2 := await _click_button_until("研习《长春功》", func() -> bool: return _has_technique("tech.changchun"))
+	check(learned2, "点击「研习」习得《长春功》")
+	var max_hp_before_switch := int(_view().get("player", {}).get("max_hp", 0))
+	var switched := await _click_button_until("设为主修", func() -> bool: return str(_view().get("player", {}).get("active_technique", "")) == "tech.changchun")
+	check(switched, "点击「设为主修」切换为《长春功》")
+	var max_hp_after_switch := int(_view().get("player", {}).get("max_hp", 0))
+	check(max_hp_after_switch == max_hp_before_switch + 40, "长春功战斗被动生效：气血上限 +40 (%d → %d)" % [max_hp_before_switch, max_hp_after_switch])
+	await _shot("24b_technique_switched")
+	await _close_panel()
+	# 回到修炼面板：此时应可冲关
+	await _tap_key(KEY_C)
+	await _frames(4)
+	check(_panel_kind() == "cultivate", "回到修炼面板")
+	cult_after = _view().get("player", {}).get("cultivation", {})
+	can_bt = bool(cult_after.get("can_breakthrough", false))
+	check(can_bt, "换修《长春功》后修为圆满、可冲关 (label=%s full=%s block=%s)" % [str(cult_after.get("label", "")), str(cult_after.get("is_full", false)), str(cult_after.get("block_reason", null))])
+	await _shot("24c_cultivation_breakthrough_ready")
 	if can_bt:
 		var chance_before := int(cult_after.get("breakthrough_chance_bp", 0))
+		var pts_ready := int(cult_after.get("points", 0))
+		var rem_ready := int(cult_after.get("remaining_years", 0))
+		var hp_ready := int(_view().get("player", {}).get("hp", 0))
 		# 等待按钮可用（施法收招/面板重建可能短暂禁用）
 		for w in 60:
 			var bt_probe := _find_button("冲关！")
 			if bt_probe != null and not bt_probe.disabled:
 				break
 			await _frames(1)
-		var bt_clicked := await _click_button_until("冲关！", func() -> bool: return _panel_kind() == "cultivate" and str(_view().get("player", {}).get("cultivation", {}).get("label", "")) != realm_after)
+		# 冲关是概率事件：成功则境界标签变化；失败则修为/寿元下降（标签仍为炼气九层）。
+		var bt_clicked := await _click_button_until("冲关！", func() -> bool:
+			if _panel_kind() != "cultivate":
+				return false
+			var c: Dictionary = _view().get("player", {}).get("cultivation", {})
+			return str(c.get("label", "")) != realm_after or int(c.get("points", pts_ready)) < pts_ready or int(c.get("remaining_years", rem_ready)) < rem_ready)
 		var cult_bt: Dictionary = _view().get("player", {}).get("cultivation", {})
 		var realm_bt := str(cult_bt.get("label", ""))
-		check(bt_clicked and realm_bt != realm_after, "点击「冲关！」后境界突破 (%s → %s, 成功率 %.1f%%)" % [realm_after, realm_bt, float(chance_before) / 100.0])
-		check(str(cult_bt.get("realm", "")) == "foundation" or str(cult_bt.get("realm", "")) == "qi_refining", "冲关后境界合法 (realm=%s)" % str(cult_bt.get("realm", "")))
+		var hp_after_bt := int(_view().get("player", {}).get("hp", 0))
+		var bt_success := str(cult_bt.get("realm", "")) == "foundation" and realm_bt != realm_after
+		var bt_failed_ok := str(cult_bt.get("realm", "")) == "qi_refining" and not bool(cult_bt.get("is_full", true)) and int(cult_bt.get("points", pts_ready)) < pts_ready and int(cult_bt.get("remaining_years", rem_ready)) < rem_ready and hp_after_bt < hp_ready
+		check(bt_clicked and (bt_success or bt_failed_ok), "点击「冲关！」后按概率原子结算（%s，成功率 %.1f%%；修为 %d→%d，寿元 %d→%d，气血 %d→%d）" % [("成功升入筑基" if bt_success else "失败受罚" if bt_failed_ok else "结果非法"), float(chance_before) / 100.0, pts_ready, int(cult_bt.get("points", 0)), rem_ready, int(cult_bt.get("remaining_years", 0)), hp_ready, hp_after_bt])
 		await _shot("25_cultivation_breakthrough_result")
 	await _close_panel()
 
+	await _drive_to(_tile_px(Vector2i(18,6)),7.0,600)
+	await _tap_key(KEY_G)
+	await _frames(4)
+	check(_panel_kind()=="sect" and _find_button("追摹《剑河真解》 · 5 灵石") != null,"北岸散修遗刻可拓印")
+	await _close_panel()
+	await _drive_to(_tile_px(Vector2i(18,8)),6.0,250)
+	await _drive_to(_tile_px(Vector2i(30,8)),6.0,800)
+	await _drive_to(_tile_px(Vector2i(30,7)),6.0,180)
+	await _shot("26_valley_halls")
+	await _tap_key(KEY_G)
+	await _frames(5)
+	check(_panel_kind()=="sect", "对话百草灵谷传功弟子")
+	var joined := await _click_button_until("拜入外门 · 需炼气境",func() -> bool: return _find_button("辞别师门") != null)
+	check(joined,"拜入百草灵谷")
+	if joined:
+		await _click_button("交灵草 3 株 · 获 3 门贡")
+		await _frames(5)
+		await _shot("27_sect")
+		var studied := await _click_button_until("请授功法 · 3 门贡",func() -> bool: return _has_item(_view().get("inventory",[]),"item.manual_bailu"))
+		check(studied,"交药换贡并领取百露丹经")
+	await _close_panel()
+	await _drive_to(_tile_px(Vector2i(30,8)),6.0,180)
+	await _drive_to(_tile_px(Vector2i(18,8)),6.0,800)
+	await _drive_to(_tile_px(Vector2i(18,25)),9.0,1000)
+	await _tap_key(KEY_G)
+	await _frames(5)
+	check(_view().get("map")=="map.shidengdu","返回村庄")
 	# ---- 存读档：保存到槽位 1 ----
 	await _tap_key(KEY_K)
 	await _frames(4)
@@ -483,6 +634,7 @@ func _run() -> void:
 	check(int(v_loaded.get("tick", 0)) >= tick_saved, "读档恢复时间线 (tick %d >= %d)" % [int(v_loaded.get("tick", 0)), tick_saved])
 	check(_quest_state() == "claimed", "读档恢复任务状态 claimed")
 	check(str(v_loaded.get("map", "")) == "map.shidengdu", "读档恢复地图 石灯渡")
+	check(_has_item(v_loaded.get("inventory",[]),"item.manual_bailu"),"读档保留门派传承")
 	check(_any_equipped(v_loaded), "读档恢复已穿戴装备")
 	print("  e2e fight frames=", _fight_frames)
 	_finish()
@@ -501,6 +653,13 @@ func _quest_state() -> String:
 		if q is Dictionary and str((q as Dictionary).get("id", "")) == "quest.shidengdu.wolf_king":
 			return str((q as Dictionary).get("state", ""))
 	return ""
+
+func _has_technique(tech_id: String) -> bool:
+	var techs: Array = _view().get("player", {}).get("techniques", [])
+	for t in techs:
+		if t is Dictionary and str((t as Dictionary).get("id", "")) == tech_id and bool((t as Dictionary).get("learned", false)):
+			return true
+	return false
 
 func _has_item(inv: Array, def_id: String) -> bool:
 	for i in inv:
@@ -531,6 +690,7 @@ func _drive_to(target_px: Vector2, stop_px: float, max_frames: int) -> bool:
 			_release_keys()
 			return false
 		if _panel_open() or game.is_paused():
+			print("  !! drive blocked: panel=", _panel_kind(), " paused=", game.is_paused(), " tick=", int(_view().get("tick", -1)), " target=", target_px)
 			_release_keys()
 			return false
 		var p := _player_px()
@@ -679,10 +839,14 @@ func _equip_upgrades() -> void:
 		var btns := _enabled_buttons("装备")
 		if ord >= btns.size():
 			break
-		await _click_at((btns[ord] as Button).get_global_rect().get_center())
+		var equip_btn: Button = btns[ord] as Button
+		await _reveal_in_scroll(equip_btn)
+		await _click_at(equip_btn.get_global_rect().get_center())
 		await _frames(5)
 	await _tap_key(KEY_ESCAPE)
 	await _frames(2)
+	if _panel_open() or game.is_paused():
+		print("  !! equip cleanup failed: panel=", _panel_kind(), " paused=", game.is_paused(), " tick=", int(_view().get("tick", -1)))
 
 func _use_heal_item() -> bool:
 	if _view().flags.get("in_combat", false):
@@ -783,15 +947,28 @@ func _fight_step() -> bool:
 			_set_key(KEY_W, away.y < -0.3)
 			_set_key(KEY_S, away.y > 0.3)
 			return false
-	# 2) 瞄准 + 技能
+	# 2) 瞄准 + 技能（M2：Q木印 → T金破招 / E火共鸣；V玄水迟滞；X回春续航）
 	_enemy_aim(epos)
 	var p: Dictionary = v.get("player", {})
+	var target_mark: Variant = best.get("mark", null)
+	var mark_el := ""
+	if target_mark is Dictionary:
+		mark_el = str((target_mark as Dictionary).get("element", ""))
+	if _skill_ready(v, SKILL_X) and int(p.get("hp", 0)) < int(p.get("max_hp", 1)):
+		await _tap_key(KEY_X)
 	if _skill_ready(v, SKILL_R) and int(p.get("shield", 0)) == 0 and dist < 240.0:
 		await _tap_key(KEY_R)
-	if _skill_ready(v, SKILL_E) and dist < 190.0:
-		await _tap_key(KEY_E)
+	# 先木后火/金：让 Q 的灵印先命中，再由 T（金克木）或 E（木生火）衔接。
 	if _skill_ready(v, SKILL_Q) and dist < 260.0:
 		await _tap_key(KEY_Q)
+	if _skill_ready(v, SKILL_T) and dist < 245.0 and mark_el == "wood":
+		await _tap_key(KEY_T)
+	if _skill_ready(v, SKILL_E) and dist < 190.0:
+		await _tap_key(KEY_E)
+	if _skill_ready(v, SKILL_V) and dist < 210.0 and int(p.get("mp", 0)) >= 34:
+		await _tap_key(KEY_V)
+	if _skill_ready(v, SKILL_T) and dist < 245.0 and mark_el != "wood" and int(p.get("mp", 0)) >= 58:
+		await _tap_key(KEY_T)
 	# 3) 近身普攻（左键点击）
 	if _skill_ready(v, SKILL_BASIC) and dist < 48.0:
 		var cam: Vector2 = game.get_world()._camera
@@ -802,7 +979,7 @@ func _fight_step() -> bool:
 		_set_key(KEY_D, d.x > 6.0)
 		_set_key(KEY_W, d.y < -6.0)
 		_set_key(KEY_S, d.y > 6.0)
-	elif not _skill_ready(v, SKILL_BASIC) and not _skill_ready(v, SKILL_Q) and not _skill_ready(v, SKILL_E):
+	elif not _skill_ready(v, SKILL_BASIC) and not _skill_ready(v, SKILL_Q) and not _skill_ready(v, SKILL_E) and not _skill_ready(v, SKILL_T) and not _skill_ready(v, SKILL_V):
 		_set_key(KEY_A, d.x > 6.0)
 		_set_key(KEY_D, d.x < -6.0)
 		_set_key(KEY_W, d.y > 6.0)
@@ -811,13 +988,61 @@ func _fight_step() -> bool:
 		_release_keys()
 	return false
 
-## 清掉当前附近敌人；返回是否全部清理/脱离交战。
+## 优先拾取首领必掉的《长春功》秘籍，再捡最近掉落；拿到秘籍后结束收集，避免追逐不可达残余掉落。
+func _collect_drops(max_rounds: int = 8) -> void:
+	for i in max_rounds:
+		var v := _view()
+		if str(v.get("map", "")) != "map.heifenglin":
+			return
+		var drops: Array = v.get("drops", [])
+		if drops.is_empty():
+			return
+		var have_manual := _has_item(v.get("inventory", []), "item.manual_changchun")
+		var ppos := _sub_px(v.get("player", {}).get("pos", {}))
+		var best := Vector2(-1.0, -1.0)
+		var best_id := ""
+		var best_d := 1e9
+		for d in drops:
+			if not (d is Dictionary):
+				continue
+			var dd: Dictionary = d
+			var dp := _sub_px(dd.get("pos", {}))
+			var dist := ppos.distance_to(dp)
+			var is_manual := str(dd.get("def_id", "")) == "item.manual_changchun"
+			if is_manual and not have_manual:
+				best_d = -1.0
+				best = dp
+				best_id = str(dd.get("def_id", ""))
+				continue
+			if best_d < 0.0:
+				continue
+			if dist < best_d:
+				best_d = dist
+				best = dp
+				best_id = str(dd.get("def_id", ""))
+		if best.x < 0.0:
+			return
+		print("  .. drop round ", i, " target=", best_id, " at=", best, " tick=", int(v.get("tick", 0)))
+		await _drive_to(best, 8.0, 420)
+		await _frames(4)
+		await _equip_upgrades()
+		if _has_item(_view().get("inventory", []), "item.manual_changchun"):
+			return
+
+## 清掉当前附近敌人；返回 true 表示脱离交战或已清理，false 表示超时/卡住（调用方应继续赶路）。
 func _fight_until_clear(max_frames: int) -> bool:
+	var anchor := Vector2(-1.0, -1.0)
+	var last_enemy_hp := -1
+	var last_mp := -1
+	var stalled := 0
 	for f in max_frames:
 		_fight_frames += 1
+		for e in _view().get("entities", []):
+			if e is Dictionary and str((e as Dictionary).get("def_id", "")) == "enemy.boss.wolf_king":
+				_last_boss_px = _sub_px((e as Dictionary).get("pos", {}))
 		if f > 0 and f % 900 == 0:
 			var pv: Dictionary = _view().get("player", {})
-			print("  .. fight f=", f, " hp=", int(pv.get("hp", 0)), " mp=", int(pv.get("mp", 0)), " pos=", str(pv.get("pos", {})), " enemies=", _alive_enemies(_view()).size())
+			print("  .. fight f=", f, " tick=", int(_view().get("tick", 0)), " hp=", int(pv.get("hp", 0)), " mp=", int(pv.get("mp", 0)), " pos=", str(pv.get("pos", {})), " enemies=", _alive_enemies(_view()).size(), " stalled=", stalled)
 		var v := _view()
 		if str(v.get("map", "")) != "map.heifenglin":
 			_release_keys()
@@ -830,8 +1055,41 @@ func _fight_until_clear(max_frames: int) -> bool:
 		if await _fight_step():
 			_release_keys()
 			return true
+		# 进度判定：玩家位移、敌方总血量变化或施法耗蓝。都没有且持续 3 秒，说明被地形挡住或目标不可达，交给寻路继续赶路。
+		var vp: Dictionary = _view().get("player", {})
+		var ppos := _sub_px(vp.get("pos", {}))
+		var total_enemy_hp := 0
+		var nearest_name := ""
+		var nearest_dist := 1e9
+		for e in _alive_enemies(_view()):
+			var ed: Dictionary = e
+			total_enemy_hp += int(ed.get("hp", 0))
+			var dd := ppos.distance_to(_sub_px(ed.get("pos", {})))
+			if dd < nearest_dist:
+				nearest_dist = dd
+				nearest_name = str(ed.get("def_id", ""))
+		var mp_now := int(vp.get("mp", 0))
+		var progressed := anchor.x < 0.0 or ppos.distance_to(anchor) > 1.5 or (last_enemy_hp >= 0 and total_enemy_hp != last_enemy_hp) or (last_mp >= 0 and mp_now != last_mp)
+		if progressed:
+			anchor = ppos
+			stalled = 0
+		else:
+			stalled += 1
+		last_enemy_hp = total_enemy_hp
+		last_mp = mp_now
+		if stalled >= FIGHT_STALL_LIMIT:
+			print("  !! fight stalled: tick=", int(vp.get("tick", 0)), " target=", nearest_name, " dist_px=", snappedf(nearest_dist, 0.1), " in_combat=", bool(_view().get("flags", {}).get("in_combat", false)), " casting=", str(vp.get("casting", null)), " panel=", _panel_kind(), " paused=", game.is_paused())
+			_release_keys()
+			return false
+		if not _shot_beam and game != null and is_instance_valid(game) and game.beam_log.size() > 0:
+			_shot_beam = true
+			await _shot("09b_gengjin_beam")
+		if not _shot_reaction and game != null and is_instance_valid(game) and game.reaction_log.size() > 0:
+			_shot_reaction = true
+			await _shot("09c_element_reaction")
 		await process_frame
 	_release_keys()
+	print("  !! fight timeout: frames=", max_frames, " tick=", int(_view().get("tick", 0)), " enemies=", _alive_enemies(_view()).size())
 	return false
 
 func _walk_waypoints(points: Array, per_max: int) -> bool:
@@ -846,8 +1104,10 @@ func _walk_waypoints(points: Array, per_max: int) -> bool:
 				return true
 			var engaged := bool(v.get("flags", {}).get("in_combat", false))
 			if engaged:
-				await _fight_until_clear(4000)
+				var cleared: bool = await _fight_until_clear(4000)
 				await _equip_upgrades()
+				if not cleared:
+					break
 				continue
 			break
 		var ok := await _drive_to(target, 12.0, per_max)
@@ -855,7 +1115,7 @@ func _walk_waypoints(points: Array, per_max: int) -> bool:
 			var v2 := _view()
 			if str(v2.get("map", "")) != "map.heifenglin":
 				return true
-			# 被卡住：若正在交战则先打
+			# 被卡住：若正在交战则先打；打不动（卡住/超时）则不再原地追远敌
 			if bool(v2.get("flags", {}).get("in_combat", false)):
 				await _fight_until_clear(4000)
 				await _equip_upgrades()
@@ -867,15 +1127,15 @@ func _go_to_forest() -> bool:
 	if str(_view().get("map", "")) != "map.shidengdu":
 		return false
 	await _rest_up()
-	await _drive_to(_tile_px(Vector2i(21, 14)), 10.0, 900)
-	await _drive_to(_tile_px(Vector2i(37, 14)), 14.0, 2400)
+	await _drive_to(_tile_px(Vector2i(40, 23)), 10.0, 900)
+	await _drive_to(_tile_px(Vector2i(68, 26)), 14.0, 3600)
 	await _tap_key(KEY_G)
 	await _frames(8)
 	return str(_view().get("map", "")) == "map.heifenglin"
 
 func _forest_loop() -> bool:
-	var approach := [Vector2i(8, 20), Vector2i(14, 20), Vector2i(20, 20), Vector2i(26, 20), Vector2i(30, 20), Vector2i(38, 16)]
-	var boss_path := [Vector2i(41, 14), Vector2i(45, 16)]
+	var approach := [Vector2i(8, 30), Vector2i(16, 30), Vector2i(24, 30), Vector2i(32, 30), Vector2i(40, 30), Vector2i(48, 30), Vector2i(56, 30), Vector2i(64, 30), Vector2i(68, 31)]
+	var boss_path := [Vector2i(72, 31), Vector2i(74, 31), Vector2i(76, 31)]
 	for attempt in 5:
 		if not await _go_to_forest():
 			print("  !! 无法进入黑风林 (attempt ", attempt, ")")
@@ -893,6 +1153,14 @@ func _forest_loop() -> bool:
 		var st := _quest_state()
 		print("  .. attempt ", attempt, " quest=", st, " hp=", int(_view().get("player", {}).get("hp", 0)), " tick=", int(_view().get("tick", 0)))
 		if st == "completed":
+			# 逐个走到最近的地面掉落处拾取（首领必掉《长春功》）
+			await _collect_drops(16)
+			var vv := _view()
+			var defs: Array = []
+			for it in vv.get("inventory", []):
+				if it is Dictionary:
+					defs.append(str((it as Dictionary).get("def_id", "")))
+			print("  .. boss drop debug: drops_left=", (vv.get("drops", []) as Array).size(), " inv_n=", defs.size(), " has_changchun=", defs.has("item.manual_changchun"))
 			await _shot("10_boss_defeated")
 			break
 		if str(_view().get("map", "")) == "map.heifenglin":
@@ -901,18 +1169,19 @@ func _forest_loop() -> bool:
 		return false
 	# 回程：黑风林 → 石灯渡
 	if str(_view().get("map", "")) == "map.heifenglin":
-		var back := [Vector2i(41, 14), Vector2i(38, 16), Vector2i(30, 20), Vector2i(26, 20), Vector2i(20, 20), Vector2i(14, 20), Vector2i(8, 20), Vector2i(3, 20)]
+		var back := [Vector2i(70, 31), Vector2i(64, 30), Vector2i(56, 30), Vector2i(48, 30), Vector2i(40, 30), Vector2i(32, 30), Vector2i(24, 30), Vector2i(16, 30), Vector2i(8, 30), Vector2i(4, 30)]
 		await _walk_waypoints(back, 1400)
 		if str(_view().get("map", "")) == "map.heifenglin":
-			await _drive_to(_tile_px(Vector2i(2, 20)), 10.0, 400)
+			await _drive_to(_tile_px(Vector2i(3, 30)), 10.0, 400)
 			await _tap_key(KEY_G)
 			await _frames(8)
 	if str(_view().get("map", "")) != "map.shidengdu":
 		return false
 	await _shot("11_back_in_village")
 	# 回村内悬赏板
-	await _drive_to(_tile_px(Vector2i(36, 14)), 12.0, 1200)
-	await _drive_to(_tile_px(Vector2i(21, 14)), 12.0, 2400)
-	await _drive_to(_tile_px(Vector2i(21, 13)), 12.0, 600)
+	await _drive_to(_tile_px(Vector2i(64, 26)), 12.0, 1800)
+	await _drive_to(_tile_px(Vector2i(48, 26)), 12.0, 2400)
+	await _drive_to(_tile_px(Vector2i(42, 25)), 12.0, 1200)
+	await _drive_to(_tile_px(Vector2i(40, 23)), 12.0, 600)
 	await _shot("12_village_return")
 	return true

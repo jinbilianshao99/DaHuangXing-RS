@@ -1,0 +1,53 @@
+schema_version = 1
+
+# 共享生产配方：炼丹（药铺丹炉）与炼器（铁匠铺锻炉）。
+# 所有输入与铜钱在开工时托管；完工后领取产物，工作期间可取消并全额返还。
+[[recipes]]
+id = "recipe.potion_heal"
+name = "金创药"
+desc = "捣碎灵草，以凡火慢熬成止血生肌的伤药。"
+station = "alchemy_furnace"
+copper = 8
+duration_ticks = 240
+inputs = [{ item = "item.spirit_herb", qty = 2 }]
+outputs = [{ item = "item.potion_heal", qty = 1 }]
+
+[[recipes]]
+id = "recipe.potion_mana"
+name = "回气丹"
+desc = "以灵草炼出回气养元的丹丸，是后续温养赤羽丹的丹基。"
+station = "alchemy_furnace"
+copper = 10
+duration_ticks = 300
+inputs = [{ item = "item.spirit_herb", qty = 2 }]
+outputs = [{ item = "item.potion_mana", qty = 1 }]
+
+[[recipes]]
+id = "recipe.ember_elixir"
+name = "赤羽回元丹"
+desc = "火狐尾羽的余温可化开回气丹，再以灵草调和，成双补气血灵力的丹丸。"
+station = "alchemy_furnace"
+copper = 15
+duration_ticks = 480
+inputs = [{ item = "item.ember_fur", qty = 1 }, { item = "item.potion_mana", qty = 1 }, { item = "item.spirit_herb", qty = 1 }]
+outputs = [{ item = "item.ember_elixir", qty = 1 }]
+
+[[recipes]]
+id = "recipe.ember_robe"
+name = "赤羽法衣"
+desc = "将火狐尾羽的灵性以幽影尘牵引，缝入皮甲内衬，织成聚气法衣。"
+station = "forge"
+copper = 35
+duration_ticks = 540
+inputs = [{ item = "item.ember_fur", qty = 1 }, { item = "item.shade_dust", qty = 2 }, { item = "item.wolf_pelt", qty = 1 }]
+outputs = [{ item = "item.ember_robe", qty = 1 }]
+
+[[recipes]]
+id = "recipe.golem_plate"
+name = "傀心玄甲"
+desc = "把玄铁傀心镶入厚狼皮衬里的甲胄，借金气凝甲、以兽皮缓冲，成防御重甲。"
+station = "forge"
+copper = 45
+duration_ticks = 600
+inputs = [{ item = "item.golem_core", qty = 1 }, { item = "item.wolf_pelt", qty = 2 }, { item = "item.spirit_stone", qty = 1 }]
+outputs = [{ item = "item.golem_plate", qty = 1 }]

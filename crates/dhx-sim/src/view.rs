@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use bevy_ecs::prelude::*;
 use dhx_content::ContentRegistry;
-use dhx_content::types::{ItemKind, QuestObjective, TileKind};
+use dhx_content::types::{ItemKind, ProficiencyRules, QuestObjective, TileKind};
 use dhx_model::command::EquipSlot;
 use dhx_model::event::EventKind;
 use dhx_model::geometry::Pos;
@@ -12,7 +12,10 @@ use dhx_model::save::{Calendar, ItemInstance, QuestState};
 use dhx_model::view::*;
 
 use crate::components::*;
-use crate::rules::{bonuses_view, reward_text};
+use crate::rules::{
+    active_technique_def, bonuses_view, effective_mana_cost, mastery_cost_discount_for,
+    mastery_progress_bp, mastery_rank, reward_text, scaled_combat,
+};
 use crate::systems::INTERACT_RADIUS;
 
 fn item_view(
@@ -26,7 +29,8 @@ fn item_view(
         || EquipSlot::ALL
             .iter()
             .any(|s| equipment.get(*s) == Some(inst.id));
-    let (name, desc, kind, slot, slot_label, rarity, bonuses, use_text, value) = match def {
+    let (name, desc, kind, slot, slot_label, rarity, bonuses, use_text, value, teaches) = match def
+    {
         Some(d) => {
             let use_text = match d.use_effect {
                 Some(dhx_content::types::UseEffect::Heal { hp }) => {
@@ -34,6 +38,9 @@ fn item_view(
                 }
                 Some(dhx_content::types::UseEffect::RestoreMana { mp }) => {
                     Some(format!("回复 {mp} 点灵力"))
+                }
+                Some(dhx_content::types::UseEffect::RestoreBoth { hp, mp }) => {
+                    Some(format!("回复 {hp} 点气血与 {mp} 点灵力"))
                 }
                 None => None,
             };
@@ -59,6 +66,7 @@ fn item_view(
                 bonuses_view(&d.bonuses),
                 use_text,
                 d.value,
+                d.teaches.clone(),
             )
         }
         None => (
@@ -71,6 +79,7 @@ fn item_view(
             StatBonusesView::default(),
             None,
             0,
+            None,
         ),
     };
     InventoryItemView {
@@ -87,6 +96,7 @@ fn item_view(
         bonuses,
         use_text,
         value,
+        teaches,
     }
 }
 
@@ -169,6 +179,8 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
     };
 
     // ---- M3 cultivation view ----
+    let retreat_block =
+        crate::cultivation::retreat_block(world).map(|(_, message)| message.to_owned());
     let cultivation_view: CultivationView = {
         let reg = world.resource::<RegistryRes>().0.clone();
         let rules = reg.cultivation().clone();
@@ -176,12 +188,22 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
         let env = crate::cultivation::env_at(world, &map_id, pos);
         let cult = pd.cultivation.clone();
         let th = crate::cultivation::threshold_of(&rules, cult.realm, cult.stage);
+        let full = th != u64::MAX && cult.points >= th as i64;
         let progress_bp: i32 = if th == 0 || th == u64::MAX {
             10_000
         } else {
-            (cult.points.max(0) * 10_000 / (th as i64)).clamp(0, 10_000) as i32
+            (i128::from(cult.points.max(0)) * 10_000 / i128::from(th)).clamp(0, 10_000) as i32
         };
-        let rate = crate::cultivation::rate_per_second(&rules, pd, &env, pd.meditating);
+        let active_tech = pd
+            .active_technique
+            .as_deref()
+            .filter(|tid| pd.learned_techniques.iter().any(|x| x == tid))
+            .and_then(|tid| reg.technique(tid));
+        let has_technique = active_tech.is_some();
+        let tech_rate_bp = active_tech
+            .filter(|_| crate::cultivation::supports_realm(world))
+            .map(|d| i64::from(d.rate_multiplier_bp));
+        let daily_gain = crate::cultivation::daily_gain(&rules, pd, &env, tech_rate_bp);
         let chance = if cult.needs_breakthrough() {
             crate::cultivation::breakthrough_chance(&rules, pd, &env)
         } else {
@@ -196,7 +218,7 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
                     .iter()
                     .filter(|i| &i.def_id == id)
                     .map(|i| i.quantity)
-                    .sum();
+                    .fold(0u32, u32::saturating_add);
                 (
                     Some(id.clone()),
                     reg.item(id).map(|d| d.name.clone()),
@@ -205,16 +227,37 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
             }
             None => (None, None, 0),
         };
+        let technique_name = active_tech.map(|d| d.name.clone());
+        let technique_grade_label = active_tech.map(|d| d.grade.label_zh().to_string());
+        let technique_max_realm_label = active_tech.map(|d| d.max_realm.label_zh().to_string());
+        let next_realm = cult.realm.next_breakthrough(cult.stage).map(|(nr, _)| nr);
+        let technique_can_major = match (active_tech, next_realm) {
+            (Some(d), Some(nr)) => d.max_realm.index() >= nr.index(),
+            _ => false,
+        };
         let mut block_reason: Option<String> = None;
-        if cult.is_full() {
+        if full {
             if !cult.needs_breakthrough() {
-                block_reason = Some("当前为小境界，修为圆满后自动精进".to_string());
+                block_reason = Some("已至化神圆满，飞升之路尚未开放".to_string());
+            } else if !has_technique {
+                block_reason = Some("尚未修习功法，无法冲关".to_string());
+            } else if !technique_can_major {
+                block_reason = Some(format!(
+                    "当前功法《{}》不足以突破到{}境，需寻更高品阶功法",
+                    technique_name.clone().unwrap_or_default(),
+                    next_realm.map(|r| r.label_zh()).unwrap_or("")
+                ));
             } else if mat_id.is_some() && mat_owned == 0 {
                 block_reason = Some(format!(
                     "缺少冲关材料：{}",
                     mat_name.clone().unwrap_or_default()
                 ));
             }
+        } else if !has_technique {
+            block_reason = Some("尚未修习功法，请向村长请教并在行囊中研习".to_string());
+        }
+        if block_reason.is_none() && cult.needs_breakthrough() && full {
+            block_reason.clone_from(&retreat_block);
         }
         CultivationView {
             realm: cult.realm.id().to_string(),
@@ -225,16 +268,22 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
             points: cult.points,
             threshold: if th == u64::MAX { 0 } else { th },
             progress_bp,
-            is_full: cult.is_full(),
+            is_full: full,
             needs_breakthrough: cult.needs_breakthrough(),
             env_bp: env.env_bp,
             env_label: env.label.clone(),
-            rate_per_second: rate,
+            rate_per_second: 0,
+            daily_gain,
+            herb_count: crate::systems::count_item(pd, crate::cultivation::HERB),
+            pill_count: crate::systems::count_item(pd, crate::cultivation::PILL),
+            retreat_block,
+            failure_loss_bp: rules.fail_points_loss_bp,
+            failure_years: rules.fail_lifespan_loss_years,
             age_years: cult.age_years,
             age_minutes: cult.age_minutes,
             lifespan_years: life,
             remaining_years: remaining,
-            can_breakthrough: cult.is_full()
+            can_breakthrough: full
                 && cult.needs_breakthrough()
                 && block_reason.is_none()
                 && vitals.hp > 0,
@@ -246,7 +295,154 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
             breakthrough_days: rules.breakthrough_days,
             retreat_days_requested: pd.retreat_days,
             retreat_active: pd.retreat_days > 0,
+            has_technique,
+            technique_name,
+            technique_grade_label,
+            technique_max_realm_label,
+            technique_can_major,
         }
+    };
+
+    // ---- M4: 功法列表与 NPC 对话视图 ----
+    let techniques_view: Vec<TechniqueView> = {
+        let reg = world.resource::<RegistryRes>().0.clone();
+        let pd = world.resource::<PlayerData>();
+        let realm = pd.cultivation.realm;
+        reg.techniques()
+            .iter()
+            .map(|t| {
+                let learned = pd.learned_techniques.iter().any(|x| x == &t.id);
+                let active = learned && pd.active_technique.as_deref() == Some(t.id.as_str());
+                let rules = reg.proficiency();
+                let points = if learned {
+                    pd.technique_proficiency
+                        .get(&t.id)
+                        .copied()
+                        .unwrap_or(0)
+                        .min(rules.cap())
+                } else {
+                    0
+                };
+                let rank = mastery_rank(points, rules);
+                let scaled = scaled_combat(&t.combat, rules.passive_bp[rank]);
+                let mut block: Option<String> = None;
+                if realm.index() < t.required_realm.index() {
+                    block = Some(format!("需{}境", t.required_realm.label_zh()));
+                }
+                if let Some(el) = t.requires_element {
+                    let ok = match &pd.spiritual_root {
+                        dhx_model::character::SpiritualRoot::Single { element } => *element == el,
+                        dhx_model::character::SpiritualRoot::Dual { first, second } => {
+                            *first == el || *second == el
+                        }
+                        dhx_model::character::SpiritualRoot::Heavenly => true,
+                    };
+                    if !ok {
+                        block = Some(format!("需{}灵根", el.label_zh()));
+                    }
+                }
+                TechniqueView {
+                    id: t.id.clone(),
+                    name: t.name.clone(),
+                    desc: t.desc.clone(),
+                    grade_label: t.grade.label_zh().to_string(),
+                    required_realm_label: t.required_realm.label_zh().to_string(),
+                    max_realm_label: t.max_realm.label_zh().to_string(),
+                    rate_multiplier_bp: t.rate_multiplier_bp,
+                    requires_element: t.requires_element.map(|e| e.label_zh().to_string()),
+                    combat_summary: scaled.summary_zh(t.requires_element),
+                    proficiency: points,
+                    mastery_rank: rank as u8,
+                    mastery_label: ProficiencyRules::LABELS[rank].to_string(),
+                    mastery_next_threshold: if rank < 4 {
+                        Some(rules.thresholds[rank + 1])
+                    } else {
+                        None
+                    },
+                    mastery_progress_bp: mastery_progress_bp(points, rank, rules),
+                    mastery_bonus_bp: rules.passive_bp[rank],
+                    mastery_cost_discount: rules.cost_discount[rank],
+                    learned,
+                    active,
+                    can_learn: block.is_none() && !learned,
+                    block_reason: block,
+                }
+            })
+            .collect()
+    };
+    let npcs_view: Vec<NpcDialogView> = {
+        let mut q = world.query::<(&Npc,)>();
+        let mut list: Vec<NpcDialogView> = q
+            .iter(world)
+            .map(|(n,)| {
+                let topics = n
+                    .topics
+                    .iter()
+                    .map(|tp| {
+                        let done = world
+                            .resource::<PlayerData>()
+                            .topic_flags
+                            .iter()
+                            .any(|f| f == &format!("{}:{}", n.def_id, tp.id));
+                        let mut available = !(tp.once && done);
+                        let mut hint: Option<String> = None;
+                        if let Some(req) = &tp.require_item {
+                            let owned: u32 = world
+                                .resource::<PlayerData>()
+                                .inventory
+                                .iter()
+                                .filter(|i| &i.def_id == req)
+                                .map(|i| i.quantity)
+                                .sum();
+                            if owned < tp.require_qty {
+                                available = false;
+                                let nm = world
+                                    .resource::<RegistryRes>()
+                                    .0
+                                    .item(req)
+                                    .map(|d| d.name.clone())
+                                    .unwrap_or_else(|| req.clone());
+                                hint = Some(format!(
+                                    "需 {} ×{}（现有 {}）",
+                                    nm, tp.require_qty, owned
+                                ));
+                            }
+                        }
+                        NpcTopicView {
+                            id: tp.id.clone(),
+                            label: tp.label.clone(),
+                            done,
+                            available,
+                            hint,
+                        }
+                    })
+                    .collect();
+                NpcDialogView {
+                    def_id: n.def_id.clone(),
+                    name: n.name.clone(),
+                    activity: n.activity.clone(),
+                    greeting: n.greeting.clone(),
+                    topics,
+                }
+            })
+            .collect();
+        list.sort_by(|a, b| a.def_id.cmp(&b.def_id));
+        list
+    };
+
+    let (pd_active, pd_active_name) = {
+        let pd = world.resource::<PlayerData>();
+        let reg = world.resource::<RegistryRes>().0.clone();
+        let active_id = pd.active_technique.clone().filter(|id| {
+            pd.learned_techniques.iter().any(|x| x == id) && reg.technique(id).is_some()
+        });
+        (
+            active_id.clone(),
+            active_id
+                .as_deref()
+                .and_then(|id| reg.technique(id))
+                .map(|d| d.name.clone()),
+        )
     };
 
     let player = PlayerView {
@@ -261,6 +457,9 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
         realm_label,
         cultivation: cultivation_view,
         spirit_stones,
+        techniques: techniques_view,
+        active_technique: pd_active.clone(),
+        active_technique_name: pd_active_name.clone(),
         attributes: attrs,
         hp: vitals.hp,
         max_hp: vitals.max_hp,
@@ -314,7 +513,20 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
                 name: s.name.clone(),
                 desc: s.desc.clone(),
                 hotkey: s.hotkey.clone(),
-                mana_cost: s.mana_cost,
+                mana_cost: {
+                    let pd = world.resource::<PlayerData>();
+                    let discount = active_technique_def(
+                        &reg,
+                        pd.active_technique.as_deref(),
+                        &pd.learned_techniques,
+                    )
+                    .map(|tech| {
+                        let points = pd.technique_proficiency.get(&tech.id).copied().unwrap_or(0);
+                        mastery_cost_discount_for(tech, points, reg.proficiency(), s.element)
+                    })
+                    .unwrap_or(0);
+                    effective_mana_cost(s.mana_cost, discount)
+                },
                 cooldown_ticks: s.cooldown_ticks,
                 cooldown_remaining: remaining_u32,
                 ready: remaining == 0 && vitals.mp >= s.mana_cost && vitals.hp > 0,
@@ -353,7 +565,15 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
                         kind: it.kind.clone(),
                         target: it.id.clone(),
                         label: it.label.clone(),
-                        prompt: format!("按 G {} ", it.label),
+                        prompt: if let Some(&due) = world.resource::<HarvestTimes>().0.get(&it.id)
+                            && due > clock.world_minute
+                        {
+                            format!("{} · 还需 {} 分钟再生", it.label, due - clock.world_minute)
+                        } else if it.kind == "gather" {
+                            format!("按 G 采集{}", it.label)
+                        } else {
+                            format!("按 G {} ", it.label)
+                        },
                     },
                 ));
             }
@@ -434,6 +654,7 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
             bool,
             bool,
             Vec<StatusView>,
+            Option<ElementMark>,
         );
         let rows: Vec<EnemyRow> = q
             .iter(world)
@@ -455,10 +676,11 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
                             remaining_ticks: s.expires_tick.saturating_sub(tick) as u32,
                         })
                         .collect(),
+                    en.mark,
                 )
             })
             .collect();
-        for (id, epos, hp, max_hp, def_id, state, aggro, hidden, statuses_v) in rows {
+        for (id, epos, hp, max_hp, def_id, state, aggro, hidden, statuses_v, mark) in rows {
             if hp <= 0 {
                 continue;
             }
@@ -488,6 +710,14 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
                 interact_kind: None,
                 label: String::new(),
                 hidden,
+                activity: None,
+                mark: mark
+                    .filter(|m| tick < m.expires_tick)
+                    .map(|m| ElementMarkView {
+                        element: m.element.id().to_string(),
+                        label: m.element.label_zh().to_string(),
+                        remaining_ticks: m.expires_tick.saturating_sub(tick) as u32,
+                    }),
             });
         }
     }
@@ -534,11 +764,19 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
     }
     {
         let mut q = world.query::<(&DomainEntity, &Position, &Npc)>();
-        let rows: Vec<(u64, Pos, String, String)> = q
+        let rows: Vec<(u64, Pos, String, String, String)> = q
             .iter(world)
-            .map(|(id, p, n)| (id.0, p.0, n.def_id.clone(), n.name.clone()))
+            .map(|(id, p, n)| {
+                (
+                    id.0,
+                    p.0,
+                    n.def_id.clone(),
+                    n.name.clone(),
+                    n.activity.clone(),
+                )
+            })
             .collect();
-        for (id, npos, def_id, name) in rows {
+        for (id, npos, def_id, name, activity) in rows {
             entities.push(EntityView {
                 id,
                 kind: "npc".to_string(),
@@ -556,6 +794,8 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
                 interact_kind: Some("npc".to_string()),
                 label: name,
                 hidden: false,
+                activity: Some(activity),
+                mark: None,
             });
         }
     }
@@ -566,6 +806,11 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
             .map(|(id, p, it)| (id.0, p.0, it.id.clone(), it.label.clone(), it.kind.clone()))
             .collect();
         for (id, ipos, def_id, label, kind) in rows {
+            let regrowing = world
+                .resource::<HarvestTimes>()
+                .0
+                .get(&def_id)
+                .is_some_and(|due| *due > clock.world_minute);
             entities.push(EntityView {
                 id,
                 kind: "interactable".to_string(),
@@ -575,7 +820,7 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
                 radius: 300,
                 hp: 0,
                 max_hp: 0,
-                state: "idle".to_string(),
+                state: if regrowing { "regrowing" } else { "idle" }.to_string(),
                 is_boss: false,
                 element: None,
                 statuses: Vec::new(),
@@ -583,6 +828,8 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
                 interact_kind: Some(kind),
                 label,
                 hidden: false,
+                activity: None,
+                mark: None,
             });
         }
     }
@@ -625,6 +872,97 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
             .collect()
     };
 
+    // Production view (v0.6.0): recipe availability is read-only; authority stays in systems.rs.
+    let stations_near: Vec<String> = {
+        let mut q = world.query::<(&Position, &Interactable)>();
+        q.iter(world)
+            .filter(|(p, _)| pos.dist(p.0) <= INTERACT_RADIUS)
+            .map(|(_, it)| it.kind.clone())
+            .collect()
+    };
+    let owned_count = |def_id: &str| -> u32 {
+        inventory
+            .iter()
+            .filter(|i| i.def_id == def_id)
+            .fold(0u32, |acc, i| acc.saturating_add(i.quantity))
+    };
+    let recipe_items = |rows: &[dhx_content::types::RecipeIO]| -> Vec<RecipeItemView> {
+        rows.iter()
+            .map(|io| RecipeItemView {
+                item: io.item.clone(),
+                name: reg
+                    .item(&io.item)
+                    .map(|d| d.name.clone())
+                    .unwrap_or_else(|| io.item.clone()),
+                qty: io.qty,
+                owned: owned_count(&io.item),
+            })
+            .collect()
+    };
+    let job_now = world.resource::<PlayerData>().craft_job.clone();
+    let recipes_view: Vec<RecipeView> = reg
+        .recipes()
+        .iter()
+        .map(|r| {
+            let at = stations_near.iter().any(|k| k == r.station.id());
+            let materials_ok = r.inputs.iter().all(|io| owned_count(&io.item) >= io.qty);
+            let copper_ok = copper >= r.copper;
+            let busy = job_now.is_some();
+            let block_reason = if busy {
+                Some("已有生产任务进行中".to_string())
+            } else if !at {
+                Some(format!(
+                    "请到{}旁的{}处开工",
+                    r.station.label_zh(),
+                    r.station.label_zh()
+                ))
+            } else if !materials_ok {
+                Some("材料不足".to_string())
+            } else if !copper_ok {
+                Some(format!("铜钱不足（需 {}）", r.copper))
+            } else {
+                None
+            };
+            RecipeView {
+                id: r.id.clone(),
+                name: r.name.clone(),
+                desc: r.desc.clone(),
+                station: r.station.id().to_string(),
+                station_label: r.station.label_zh().to_string(),
+                copper_cost: r.copper,
+                duration_ticks: r.duration_ticks,
+                inputs: recipe_items(&r.inputs),
+                outputs: recipe_items(&r.outputs),
+                has_materials: materials_ok && copper_ok,
+                at_station: at,
+                can_start: block_reason.is_none(),
+                block_reason,
+            }
+        })
+        .collect();
+    let job_view = job_now.as_ref().and_then(|job| {
+        let def = reg.recipe(&job.recipe_id)?;
+        let total = u64::from(def.duration_ticks).max(1);
+        let done = tick.saturating_sub(job.started_tick).min(total);
+        Some(CraftJobView {
+            recipe_id: def.id.clone(),
+            name: def.name.clone(),
+            station: def.station.id().to_string(),
+            station_label: def.station.label_zh().to_string(),
+            started_tick: job.started_tick,
+            ready_tick: job.ready_tick,
+            remaining_ticks: job.ready_tick.saturating_sub(tick).min(u64::from(u32::MAX)) as u32,
+            progress_bp: ((done as i128 * 10_000) / total as i128).min(10_000) as i32,
+            ready: job.ready,
+            outputs: recipe_items(&def.outputs),
+            at_station: stations_near.iter().any(|k| k == def.station.id()),
+        })
+    });
+    let production = ProductionView {
+        recipes: recipes_view,
+        job: job_view,
+    };
+
     ViewSnapshot {
         revision,
         tick: clock.tick,
@@ -646,6 +984,8 @@ pub fn build_view(world: &mut World) -> ViewSnapshot {
             near_board,
             boss_alive,
         },
+        npcs: npcs_view,
+        production,
     }
 }
 

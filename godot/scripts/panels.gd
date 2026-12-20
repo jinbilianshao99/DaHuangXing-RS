@@ -19,7 +19,17 @@ signal return_to_menu_requested
 signal quit_requested
 signal meditate_requested(on: bool)
 signal retreat_requested(days: int)
+signal sect_requested(site: String, action: String)
+signal rest_day_requested
+signal refine_pill_requested
 signal breakthrough_requested
+signal talk_requested(npc: String, topic: String)
+signal invite_meal_requested(npc: String)
+signal learn_technique_requested(item_id: int)
+signal set_technique_requested(tech_id: String)
+signal start_craft_requested(recipe_id: String)
+signal cancel_craft_requested
+signal claim_craft_requested
 
 const SLOT_LABEL := {
 	"main_weapon": "主武器",
@@ -39,6 +49,10 @@ var _msg_label: Label
 var _quest_sig := ""
 var _inv_sig := ""
 var _cult_sig := ""
+var _prod_sig := ""
+var _journal_id := ""
+var _journal_raw := ""
+var _journal_tick := 0
 
 func _ready() -> void:
 	theme = DhxTheme.make_theme()
@@ -74,6 +88,7 @@ func _reset(kind: String, width: float, paper: bool = false) -> VBoxContainer:
 	visible = true
 	_quest_sig = ""
 	_inv_sig = ""
+	_prod_sig = ""
 	var dim := ColorRect.new()
 	dim.color = Color(0.02, 0.02, 0.025, 0.62)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -84,6 +99,7 @@ func _reset(kind: String, width: float, paper: bool = false) -> VBoxContainer:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	var panel := PanelContainer.new()
+	panel.name = "ModalPanel"
 	panel.theme_type_variation = &"PaperPanel" if paper else &"HudPanel"
 	panel.custom_minimum_size = Vector2(width, 0.0)
 	center.add_child(panel)
@@ -240,7 +256,14 @@ func refresh(view: Dictionary) -> void:
 	# 鼠标按下期间不重建面板：重建会释放正被按住的按钮，导致 release 丢失、点击无效。
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		return
-	if _kind == "quests":
+	if _kind == "journal":
+		var now := int(view.get("tick", 0))
+		if now >= _journal_tick:
+			_journal_tick = now + 15
+			var raw := str(session.get_village())
+			if raw != _journal_raw:
+				open_journal(_journal_id, raw)
+	elif _kind == "quests":
 		var sig := str(view.get("quests", [])) + "|" + str(view.get("flags", {}))
 		if sig != _quest_sig:
 			open_quests(view)
@@ -252,16 +275,33 @@ func refresh(view: Dictionary) -> void:
 		var sig := str(view.get("inventory", [])) + "|" + str(view.get("equipment", [])) + "|" + str(view.get("player", {}).get("attack", 0))
 		if sig != _inv_sig:
 			open_inventory(view)
+	elif _kind == "production":
+		var psig := str(view.get("production", {})) + "|" + str(view.get("player", {}).get("copper", 0))
+		if psig != _prod_sig:
+			open_production(view)
 
 func _render_inventory(box: VBoxContainer, view: Dictionary) -> void:
 	_inv_sig = str(view.get("inventory", [])) + "|" + str(view.get("equipment", [])) + "|" + str(view.get("player", {}).get("attack", 0))
 	var cols := DhxTheme.hbox(18)
+	cols.name = "InventoryCols"
 	box.add_child(cols)
 
-	# 左：装备槽
+	# 左：装备槽（固定高度视窗内滚动，避免 7 个槽位把下方功法区顶出 720p）
+	var left_wrap := Control.new()
+	left_wrap.name = "EquipScrollWrap"
+	left_wrap.custom_minimum_size = Vector2(360.0, 210.0)
+	left_wrap.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	left_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.add_child(left_wrap)
+	var left_scroll := ScrollContainer.new()
+	left_scroll.name = "EquipScroll"
+	left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	left_wrap.add_child(left_scroll)
+	left_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var left := DhxTheme.vbox(6)
-	left.custom_minimum_size = Vector2(360.0, 0.0)
-	cols.add_child(left)
+	left.name = "InventoryLeft"
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_scroll.add_child(left)
 	left.add_child(DhxTheme.label("装备槽", 18, DhxTheme.GOLD))
 	var equipment: Array = view.get("equipment", [])
 	for slot in equipment:
@@ -273,12 +313,12 @@ func _render_inventory(box: VBoxContainer, view: Dictionary) -> void:
 		left.add_child(row)
 		var h := DhxTheme.hbox(8)
 		row.add_child(h)
-		var name_col := DhxTheme.vbox(2)
-		name_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(name_col)
-		name_col.add_child(DhxTheme.label(str(sd.get("label", "")), 13, DhxTheme.MUTED))
 		var item: Variant = sd.get("item", null)
 		if item is Dictionary and item != null:
+			var name_col := DhxTheme.vbox(2)
+			name_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			h.add_child(name_col)
+			name_col.add_child(DhxTheme.label(str(sd.get("label", "")), 13, DhxTheme.MUTED))
 			var it: Dictionary = item
 			var nm := DhxTheme.label("%s（%s）" % [str(it.get("name", "")), DhxTheme.rarity_label(str(it.get("rarity", "")))], 16, DhxTheme.rarity_color(str(it.get("rarity", ""))))
 			nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -290,21 +330,32 @@ func _render_inventory(box: VBoxContainer, view: Dictionary) -> void:
 			un.pressed.connect(_on_unequip_pressed.bind(str(sd.get("slot", ""))))
 			h.add_child(un)
 		else:
-			name_col.add_child(DhxTheme.label("（空）", 15, DhxTheme.PAPER_DIM))
+			var empty_l := DhxTheme.label("%s　·　（空）" % str(sd.get("label", "")), 14, DhxTheme.PAPER_DIM)
+			empty_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			h.add_child(empty_l)
 
 	# 右：行囊
 	var right := DhxTheme.vbox(6)
+	right.name = "InventoryRight"
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(right)
 	var inv: Array = view.get("inventory", [])
 	right.add_child(DhxTheme.label("行囊（%d / 30）" % inv.size(), 18, DhxTheme.GOLD))
+	# ScrollContainer 的最小尺寸会随子项总高增长；放进普通 Control 容器才能把高度钉住，
+	# 否则 720p 下行囊条目一多，下方功法按钮会被顶出画面。
+	var scroll_wrap := Control.new()
+	scroll_wrap.name = "InventoryScrollWrap"
+	scroll_wrap.custom_minimum_size = Vector2(470.0, 170.0)
+	scroll_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(scroll_wrap)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(470.0, 380.0)
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.name = "InventoryScroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	right.add_child(scroll)
+	scroll_wrap.add_child(scroll)
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var list := DhxTheme.vbox(6)
+	list.name = "InventoryList"
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 	if inv.is_empty():
@@ -322,6 +373,90 @@ func _render_inventory(box: VBoxContainer, view: Dictionary) -> void:
 	], 14, DhxTheme.PAPER_DIM)
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(stats)
+
+	# 下：功法（M4）——两列紧凑卡片：名称/品阶/上限/倍率/条件 + 操作按钮
+	var techniques: Array = view.get("player", {}).get("techniques", [])
+	if not techniques.is_empty():
+		var tech_inv: Array = view.get("inventory", [])
+		var owned_manuals: Dictionary = {}
+		for entry in tech_inv:
+			if not (entry is Dictionary):
+				continue
+			var ed: Dictionary = entry
+			if str(ed.get("kind", "")) == "manual":
+				var tid := str(ed.get("teaches", ""))
+				if tid != "":
+					owned_manuals[tid] = int(ed.get("instance_id", 0))
+		box.add_child(DhxTheme.separator())
+		box.add_child(DhxTheme.label("功法  ·  主修决定日修为与境界上限，滚动查看各派传承", 15, DhxTheme.GOLD))
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 10)
+		grid.add_theme_constant_override("v_separation", 6)
+		var tech_scroll := ScrollContainer.new()
+		tech_scroll.custom_minimum_size.y = 170
+		tech_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		box.add_child(tech_scroll)
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tech_scroll.add_child(grid)
+		var ordered := techniques.duplicate()
+		ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+			var first_owned := bool(a.get("learned")) or owned_manuals.has(a.get("id"))
+			var second_owned := bool(b.get("learned")) or owned_manuals.has(b.get("id"))
+			return first_owned and not second_owned)
+		for tv in ordered:
+			if not (tv is Dictionary):
+				continue
+			var td: Dictionary = tv
+			var row := PanelContainer.new()
+			row.theme_type_variation = &"FlatPanel"
+			row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			grid.add_child(row)
+			var h := DhxTheme.hbox(6)
+			row.add_child(h)
+			var col := DhxTheme.vbox(0)
+			col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			h.add_child(col)
+			var title := "《%s》%s" % [str(td.get("name", "")), str(td.get("grade_label", ""))]
+			if bool(td.get("active", false)):
+				title += " [主修]"
+			elif bool(td.get("learned", false)):
+				title += " [已习得]"
+			col.add_child(DhxTheme.label(title, 14, DhxTheme.JADE_BRIGHT if bool(td.get("active", false)) else DhxTheme.PAPER))
+			var meta := "上限%s · ×%.2f · 入门%s" % [str(td.get("max_realm_label", "")), float(int(td.get("rate_multiplier_bp", 10000))) / 10000.0, str(td.get("required_realm_label", ""))]
+			if td.get("requires_element", null) != null:
+				meta += " · 需%s灵根" % str(td.get("requires_element", ""))
+			col.add_child(DhxTheme.label(meta, 11, DhxTheme.MUTED))
+			var passive := str(td.get("combat_summary", ""))
+			if passive != "":
+				var passive_l := DhxTheme.label("战斗：" + passive, 11, DhxTheme.JADE_BRIGHT if bool(td.get("active", false)) else DhxTheme.GOLD)
+				passive_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				passive_l.name = "TechniquePassive_%s" % str(td.get("id", "")).replace(".", "_")
+				col.add_child(passive_l)
+			if bool(td.get("learned", false)):
+				var pts := int(td.get("proficiency", 0))
+				var mlabel := str(td.get("mastery_label", "入门"))
+				var mnext: Variant = td.get("mastery_next_threshold", null)
+				var mtext := "熟练：%s %d/%d" % [mlabel, pts, int(mnext)] if mnext != null else "熟练：%s %d（已满）" % [mlabel, pts]
+				mtext += " · 被动×%d%% · 匹配耗蓝-%d" % [int(td.get("mastery_bonus_bp", 10000)) / 100, int(td.get("mastery_cost_discount", 0))]
+				var mastery_l := DhxTheme.label(mtext, 11, DhxTheme.JADE_BRIGHT if bool(td.get("active", false)) else DhxTheme.MUTED)
+				mastery_l.name = "TechniqueMastery_%s" % str(td.get("id", "")).replace(".", "_")
+				col.add_child(mastery_l)
+			var tech_id := str(td.get("id", ""))
+			if bool(td.get("learned", false)) and not bool(td.get("active", false)):
+				var btn := DhxTheme.button("设为主修", "PaperButton", 82.0)
+				btn.pressed.connect(_on_set_technique_pressed.bind(tech_id))
+				h.add_child(btn)
+			elif not bool(td.get("learned", false)):
+				if owned_manuals.has(tech_id):
+					var lb := DhxTheme.button("研习《%s》" % str(td.get("name", "")), "PrimaryButton", 108.0)
+					lb.pressed.connect(_on_learn_pressed.bind(int(owned_manuals[tech_id])))
+					h.add_child(lb)
+				else:
+					var why := "需寻得秘籍"
+					if td.get("block_reason", null) != null:
+						why = str(td.get("block_reason", ""))
+					h.add_child(DhxTheme.label(why, 11, DhxTheme.MUTED))
 
 func _inventory_row(list: VBoxContainer, it: Dictionary) -> void:
 	var row := PanelContainer.new()
@@ -367,6 +502,10 @@ func _inventory_row(list: VBoxContainer, it: Dictionary) -> void:
 		var btn := DhxTheme.button("使用", "PaperButton", 70.0)
 		btn.pressed.connect(_on_use_pressed.bind(id))
 		h.add_child(btn)
+	elif kind == "manual":
+		var btn := DhxTheme.button("研习", "PrimaryButton", 70.0)
+		btn.pressed.connect(_on_learn_pressed.bind(id))
+		h.add_child(btn)
 
 func _kind_label(kind: String) -> String:
 	match kind:
@@ -374,6 +513,8 @@ func _kind_label(kind: String) -> String:
 			return "装备"
 		"consumable":
 			return "消耗品"
+		"manual":
+			return "功法秘籍"
 		_:
 			return "材料"
 
@@ -385,6 +526,15 @@ func _on_unequip_pressed(slot: String) -> void:
 
 func _on_use_pressed(id: int) -> void:
 	use_item.emit(id)
+
+func _on_learn_pressed(id: int) -> void:
+	learn_technique_requested.emit(id)
+
+func _on_set_technique_pressed(tech_id: String) -> void:
+	set_technique_requested.emit(tech_id)
+
+func _on_topic_pressed(npc_id: String, topic_id: String) -> void:
+	talk_requested.emit(npc_id, topic_id)
 
 # ---------------------------------------------------------------------------
 # 悬赏
@@ -468,11 +618,12 @@ func _on_claim_pressed(quest_id: String) -> void:
 # 修炼（M3）：修为进度、打坐、闭关、冲关
 # ---------------------------------------------------------------------------
 
-const RETREAT_OPTIONS := [1, 7, 30, 90]
+const RETREAT_OPTIONS := [1, 3, 7]
 
 func open_cultivate(view: Dictionary) -> void:
-	var box := _reset("cultivate", 760.0)
-	_header(box, "修炼", "打坐或闭关积攒修为；小境界自动精进，大境界需冲关。")
+	var box := _reset("cultivate", 860.0)
+	box.add_theme_constant_override("separation", 6)
+	_header(box, "行功录", "雾汀谷南岸采药取石，溪心行功翻倍。北岸西访剑宗，东访药谷，中央遗刻藏道卷。")
 	_cult_sig = str(view.get("player", {}).get("cultivation", {}))
 	_render_cultivate(box, view)
 	_message_label(box)
@@ -481,7 +632,6 @@ func open_cultivate(view: Dictionary) -> void:
 func _render_cultivate(box: VBoxContainer, view: Dictionary) -> void:
 	var p: Dictionary = view.get("player", {})
 	var c: Dictionary = p.get("cultivation", {})
-	var stones: Array = p.get("spirit_stones", [0, 0, 0, 0])
 	var top := PanelContainer.new()
 	top.theme_type_variation = &"PaperPanel"
 	box.add_child(top)
@@ -489,7 +639,7 @@ func _render_cultivate(box: VBoxContainer, view: Dictionary) -> void:
 	top.add_child(tbox)
 	var trow := DhxTheme.hbox(12)
 	tbox.add_child(trow)
-	var name_l := DhxTheme.paper_label(str(c.get("label", "凡人")), 34, DhxTheme.PAPER_INK)
+	var name_l := DhxTheme.paper_label(str(c.get("label", "凡人")), 29, DhxTheme.PAPER_INK)
 	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	trow.add_child(name_l)
 	var realm_l := DhxTheme.paper_label("寿元 %d / %d 岁" % [int(c.get("age_years", 0)), int(c.get("lifespan_years", 80))], 16, DhxTheme.PAPER_INK_DIM)
@@ -508,62 +658,79 @@ func _render_cultivate(box: VBoxContainer, view: Dictionary) -> void:
 		pts / 1000, (th / 1000) if th > 0 else 0, float(int(c.get("progress_bp", 0))) / 100.0,
 		str(c.get("env_label", "—")), float(int(c.get("env_bp", 10000))) / 10000.0]
 	tbox.add_child(DhxTheme.paper_label(line, 15, DhxTheme.PAPER_INK_DIM))
-	var rate := int(c.get("rate_per_second", 0))
-	var rate_l := "打坐修炼速度：每秒 %.2f 修为" % (float(rate) / 1000.0)
-	if bool(c.get("is_full", false)):
-		if bool(c.get("needs_breakthrough", false)):
-			rate_l += "　·　修为圆满，可冲关！"
-		else:
-			rate_l += "　·　修为圆满（下一层自动精进）"
-	tbox.add_child(DhxTheme.paper_label(rate_l, 15, DhxTheme.JADE_DARK if bool(c.get("is_full", false)) else DhxTheme.PAPER_INK_DIM))
-	var stone_l := DhxTheme.paper_label("灵石：下品 %d · 中品 %d · 上品 %d · 极品 %d" % [int(stones[0]) if stones.size() > 0 else 0, int(stones[1]) if stones.size() > 1 else 0, int(stones[2]) if stones.size() > 2 else 0, int(stones[3]) if stones.size() > 3 else 0], 14, DhxTheme.PAPER_INK_DIM)
-	tbox.add_child(stone_l)
-
-	box.add_child(DhxTheme.label("打坐", 18, DhxTheme.GOLD))
-	var med_row := DhxTheme.hbox(10)
-	box.add_child(med_row)
-	var med_on := bool(p.get("meditating", false))
-	var med_btn := DhxTheme.button("停止打坐 (Z)" if med_on else "开始打坐 (Z)", "PaperButton" if med_on else "PrimaryButton", 160.0)
-	med_btn.pressed.connect(_on_meditate_pressed.bind(not med_on))
-	med_row.add_child(med_btn)
-	var med_hint := DhxTheme.label("打坐时每秒按环境倍率获得修为；移动/施法/格挡会打断。" if not med_on else "正在打坐，修为持续增长……", 14, DhxTheme.PAPER_DIM)
-	med_row.add_child(med_hint)
-
-	box.add_child(DhxTheme.label("闭关（批量推进世界时间：每日按打坐速度获得修为，世界照常运转）", 18, DhxTheme.GOLD))
-	var ret_row := DhxTheme.hbox(8)
-	box.add_child(ret_row)
+	var herbs := int(c.get("herb_count", 0))
+	var pills := int(c.get("pill_count", 0))
+	var stones := int(c.get("breakthrough_material_owned", 0))
+	var daily := float(c.get("daily_gain", 0)) / 1000.0
+	var tech := str(c.technique_name) if c.get("technique_name") != null else "尚无主修"
+	tbox.add_child(DhxTheme.paper_label("主修  %s　　 灵草  %d 株　　 回气丹  %d 枚　　 下品灵石  %d 枚" % [tech, herbs, pills, stones], 16, DhxTheme.JADE_DARK))
+	var blocker: Variant = c.get("retreat_block")
+	var stopped := blocker != null or bool(c.get("is_full", false))
+	var cols := DhxTheme.hbox(12)
+	box.add_child(cols)
+	var left := DhxTheme.row_panel()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(left)
+	var herbs_box := DhxTheme.vbox(8)
+	left.add_child(herbs_box)
+	herbs_box.add_child(DhxTheme.label("草木引气  ·  每日一株灵草", 18, DhxTheme.GOLD))
+	herbs_box.add_child(DhxTheme.label("每日可炼化 %.2f 修为，至瓶颈即停。" % daily, 14))
+	var buttons := DhxTheme.hbox(6)
+	herbs_box.add_child(buttons)
 	for d in RETREAT_OPTIONS:
 		var b := DhxTheme.button("闭关 %d 日" % d, "PaperButton")
 		b.name = "RetreatDays%d" % d
+		b.disabled = stopped or herbs < d
 		b.pressed.connect(_on_retreat_pressed.bind(d))
-		ret_row.add_child(b)
-	box.add_child(DhxTheme.label("闭关在修为圆满需冲关、寿元耗尽或身死时提前结束。", 13, DhxTheme.MUTED))
-
-	box.add_child(DhxTheme.label("冲关（大境界突破）", 18, DhxTheme.GOLD))
-	var ch_row := DhxTheme.hbox(10)
-	box.add_child(ch_row)
-	var ch := int(c.get("breakthrough_chance_bp", 0))
+		buttons.add_child(b)
+	var right := DhxTheme.row_panel()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(right)
+	var pill_box := DhxTheme.vbox(8)
+	right.add_child(pill_box)
+	pill_box.add_child(DhxTheme.label("丹药行功  ·  一枚回气丹", 18, DhxTheme.GOLD))
+	pill_box.add_child(DhxTheme.label("药铺以两株灵草、十铜开炉。炼化一日得 %.2f 修为。" % (daily * 3.0), 14))
+	var pill := DhxTheme.button("炼化回气丹 · 1 日", "PrimaryButton")
+	pill.name = "RefinePill"
+	pill.disabled = stopped or pills == 0
+	pill.pressed.connect(refine_pill_requested.emit)
+	pill_box.add_child(pill)
+	var hint := "小境界自动精进。只扣实际闭关天数的药材，瓶颈处多余修为不结转。"
+	if blocker != null:
+		hint = str(blocker)
+	elif herbs == 0 and pills == 0 and not stopped:
+		hint = "缺少药材。可从村口向北进雾汀谷，靠近灵草按 G 采集。"
+	box.add_child(DhxTheme.label(hint, 15, DhxTheme.JADE_BRIGHT))
+	var med_row := DhxTheme.hbox(14)
+	box.add_child(med_row)
+	var med_on := bool(p.get("meditating", false))
+	var med_btn := DhxTheme.button("停止打坐 (Z)" if med_on else "打坐调息 (Z)", "PaperButton", 160.0)
+	med_btn.pressed.connect(_on_meditate_pressed.bind(not med_on))
+	med_row.add_child(med_btn)
+	var rest := DhxTheme.button("休整一日","PaperButton")
+	rest.name = "RestDay"
+	rest.tooltip_text = "安全处度过一天，消耗寿元时间，采集点与门派照常结算，不增修为。"
+	rest.pressed.connect(rest_day_requested.emit)
+	med_row.add_child(rest)
+	med_row.add_child(DhxTheme.label("调息恢复气血和灵力，温养主修熟练度，不增加修为。", 15, DhxTheme.PAPER_DIM))
+	box.add_child(DhxTheme.separator())
+	var gate := DhxTheme.hbox(12)
+	box.add_child(gate)
 	var can := bool(c.get("can_breakthrough", false))
-	var info := "成功率 %.1f%%　·　耗时 %d 日" % [float(ch) / 100.0, int(c.get("breakthrough_days", 14))]
-	if c.get("breakthrough_material", null) != null:
-		info += "　·　需材料：%s（持有 %d）" % [str(c.get("breakthrough_material_name", "")), int(c.get("breakthrough_material_owned", 0))]
-	var info_l := DhxTheme.label(info, 15, DhxTheme.PAPER if can else DhxTheme.PAPER_DIM)
-	info_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ch_row.add_child(info_l)
+	var odds := "%.1f%%" % (float(c.get("breakthrough_chance_bp", 0)) / 100.0) if c.get("needs_breakthrough", false) else "待大境界圆满"
+	var info := DhxTheme.label("冲关  ·  %s　　 耗时 %d 日　　需下品灵石 ×1" % [odds, int(c.get("breakthrough_days", 0))], 17, DhxTheme.GOLD)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gate.add_child(info)
 	var ch_btn := DhxTheme.button("冲关！", "PrimaryButton", 120.0)
 	ch_btn.name = "BreakthroughButton"
 	ch_btn.disabled = not can
 	ch_btn.pressed.connect(_on_breakthrough_pressed)
-	ch_row.add_child(ch_btn)
-	var block: Variant = c.get("block_reason", null)
-	if block != null and str(block) != "":
-		box.add_child(DhxTheme.label(str(block), 14, DhxTheme.CINNABAR))
-	elif not bool(c.get("is_full", false)):
-		box.add_child(DhxTheme.label("修为未圆满：打坐或闭关积累修为。", 14, DhxTheme.MUTED))
-	elif not bool(c.get("needs_breakthrough", false)):
-		box.add_child(DhxTheme.label("当前为小境界：修为圆满后自动精进，无需冲关。", 14, DhxTheme.MUTED))
-	else:
-		box.add_child(DhxTheme.label("冲关失败将损失修为与寿元，并消耗冲关耗时。", 14, DhxTheme.MUTED))
+	gate.add_child(ch_btn)
+	var block: Variant = c.get("block_reason")
+	var warning := "失败将损失本层所需修为的 %.0f%%、折寿 %d 年并受伤。灵石与时日不退。" % [float(c.get("failure_loss_bp", 0)) / 100.0, int(c.get("failure_years", 0))]
+	if block != null and stopped:
+		warning = str(block)
+	box.add_child(DhxTheme.label(warning, 14, DhxTheme.PAPER_DIM))
 
 func _on_meditate_pressed(on: bool) -> void:
 	meditate_requested.emit(on)
@@ -580,6 +747,297 @@ func notify_cultivation(msg: String, ok: bool) -> void:
 	_set_message(msg, ok)
 
 # ---------------------------------------------------------------------------
+# 石灯渡工坊：共享配方面板（炼丹 / 炼器）
+# ---------------------------------------------------------------------------
+
+func _recipe_inputs_text(rows: Array) -> String:
+	var parts: Array[String] = []
+	for raw in rows:
+		if raw is Dictionary:
+			var it: Dictionary = raw
+			parts.append("%s %d/%d" % [str(it.get("name", "")), int(it.get("owned", 0)), int(it.get("qty", 0))])
+	return " · ".join(parts)
+
+func _recipe_outputs_text(rows: Array) -> String:
+	var parts: Array[String] = []
+	for raw in rows:
+		if raw is Dictionary:
+			var it: Dictionary = raw
+			parts.append("%s ×%d" % [str(it.get("name", "")), int(it.get("qty", 0))])
+	return " · ".join(parts)
+
+func open_production(view: Dictionary) -> void:
+	var box := _reset("production", 780.0)
+	_header(box, "石灯渡工坊", "丹炉炼丹、锻炉炼器共用托管规则：开工即扣材料与铜钱，工作期间可取消并全额返还；完工后自动入包，满包则暂存工位待领取。")
+	_prod_sig = str(view.get("production", {})) + "|" + str(view.get("player", {}).get("copper", 0))
+	var prod: Dictionary = view.get("production", {})
+	var p: Dictionary = view.get("player", {})
+	var summary := DhxTheme.label("持有铜钱：%d　·　同一时间只能托管一项生产任务" % int(p.get("copper", 0)), 15, DhxTheme.GOLD)
+	box.add_child(summary)
+	var job_raw: Variant = prod.get("job", null)
+	if job_raw is Dictionary:
+		var job: Dictionary = job_raw
+		var jpanel := PanelContainer.new()
+		jpanel.theme_type_variation = &"PaperPanel"
+		jpanel.name = "ProductionJobPanel"
+		box.add_child(jpanel)
+		var jbox := DhxTheme.vbox(5)
+		jpanel.add_child(jbox)
+		var is_ready := bool(job.get("ready", false))
+		var jtitle := DhxTheme.paper_label("当前任务：%s（%s）" % [str(job.get("name", "")), str(job.get("station_label", ""))], 18, DhxTheme.PAPER_INK)
+		jbox.add_child(jtitle)
+		var bar := ProgressBar.new()
+		bar.name = "ProductionProgress"
+		bar.min_value = 0.0
+		bar.max_value = 10000.0
+		bar.value = float(int(job.get("progress_bp", 0)))
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0.0, 18.0)
+		DhxTheme.apply_bar(bar, DhxTheme.JADE)
+		jbox.add_child(bar)
+		var remain := int(job.get("remaining_ticks", 0))
+		var status_text := ""
+		if is_ready:
+			status_text = "已完工 · 待领取：%s" % _recipe_outputs_text(job.get("outputs", []))
+		else:
+			status_text = "炼制中 · 剩余 %.1f 秒（%d tick） · 预计产物：%s" % [float(remain) / 60.0, remain, _recipe_outputs_text(job.get("outputs", []))]
+		jbox.add_child(DhxTheme.paper_label(status_text, 14, DhxTheme.JADE_DARK if is_ready else DhxTheme.PAPER_INK_DIM))
+		var jrow := DhxTheme.hbox(10)
+		jbox.add_child(jrow)
+		var at_station := bool(job.get("at_station", false))
+		if is_ready:
+			if not at_station:
+				jrow.add_child(DhxTheme.label("请回到%s旁领取；成品不会丢失。" % str(job.get("station_label", "工位")), 13, DhxTheme.CINNABAR))
+			var claim_btn := DhxTheme.button("领取成品", "PrimaryButton", 140.0)
+			claim_btn.name = "ClaimCraftButton"
+			claim_btn.disabled = not at_station
+			claim_btn.pressed.connect(_on_claim_craft_pressed)
+			jrow.add_child(claim_btn)
+		else:
+			jrow.add_child(DhxTheme.label("可离开工位自由活动；取消任务会返还全部托管材料与铜钱。", 13, DhxTheme.PAPER_DIM))
+			var cancel_btn := DhxTheme.button("取消并返还", "PaperButton", 150.0)
+			cancel_btn.name = "CancelCraftButton"
+			cancel_btn.pressed.connect(_on_cancel_craft_pressed)
+			jrow.add_child(cancel_btn)
+	else:
+		box.add_child(DhxTheme.label("当前无生产任务。靠近丹炉或锻炉后可开工。", 14, DhxTheme.MUTED))
+
+	box.add_child(DhxTheme.label("可用配方", 18, DhxTheme.GOLD))
+	var rows: Array = prod.get("recipes", [])
+	for raw in rows:
+		if not (raw is Dictionary):
+			continue
+		var r: Dictionary = raw
+		var rid := str(r.get("id", ""))
+		var row := PanelContainer.new()
+		row.theme_type_variation = &"PaperPanel"
+		row.name = "RecipeRow_%s" % rid.replace(".", "_")
+		box.add_child(row)
+		var rv := DhxTheme.vbox(3)
+		row.add_child(rv)
+		var top := DhxTheme.hbox(8)
+		rv.add_child(top)
+		var title := DhxTheme.paper_label("%s　[%s]" % [str(r.get("name", "")), str(r.get("station_label", ""))], 16, DhxTheme.PAPER_INK)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(title)
+		var btn := DhxTheme.button("开工", "PrimaryButton", 112.0)
+		btn.name = "CraftButton_%s" % rid.replace(".", "_")
+		btn.disabled = not bool(r.get("can_start", false))
+		btn.pressed.connect(_on_start_craft_pressed.bind(rid))
+		top.add_child(btn)
+		var desc := DhxTheme.paper_label(str(r.get("desc", "")), 12, DhxTheme.PAPER_INK_DIM)
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rv.add_child(desc)
+		var need := "投入：%s　铜钱 %d　·　%d 秒" % [_recipe_inputs_text(r.get("inputs", [])), int(r.get("copper_cost", 0)), int(r.get("duration_ticks", 0)) / 60]
+		rv.add_child(DhxTheme.paper_label(need, 13, DhxTheme.PAPER_INK if bool(r.get("has_materials", false)) else DhxTheme.CINNABAR))
+		var out := DhxTheme.paper_label("产出：%s" % _recipe_outputs_text(r.get("outputs", [])), 13, DhxTheme.JADE_DARK)
+		rv.add_child(out)
+		var reason: Variant = r.get("block_reason", null)
+		if reason != null and str(reason) != "":
+			rv.add_child(DhxTheme.paper_label("暂不可开工：%s" % str(reason), 12, DhxTheme.PAPER_INK_DIM))
+	_message_label(box)
+	_footer(box)
+
+func _on_start_craft_pressed(recipe_id: String) -> void:
+	start_craft_requested.emit(recipe_id)
+
+func _on_cancel_craft_pressed() -> void:
+	cancel_craft_requested.emit()
+
+func _on_claim_craft_pressed() -> void:
+	claim_craft_requested.emit()
+
+func notify_production(msg: String, ok: bool) -> void:
+	if _kind != "production":
+		return
+	_set_message(msg, ok)
+
+# ---------------------------------------------------------------------------
+# NPC 对话（带可谈话题）
+# ---------------------------------------------------------------------------
+
+var _npc_id := ""
+
+func open_sect(site: String, confirm: bool = false) -> void:
+	var book: Dictionary = JSON.parse_string(str(session.get_sects()))
+	var box := _reset("sect", 750.0)
+	var member := str(book.get("member", ""))
+	if site == "stele.wuting":
+		_header(box,"散修遗刻  ·  归墟道卷","“九层困我十二载，换卷方知天地宽。”")
+		box.add_child(DhxTheme.label("结丹后，可引三枚下品灵石的灵气拓印天品道卷。不限灵根，可修至化神圆满。",16))
+		box.add_child(DhxTheme.label("碑侧另留青玄剑宗昔年论剑的剑痕。炼气后可用五枚下品灵石追摹，无需拜师。",16))
+		_sect_button(box,site,"trace_sword","追摹《剑河真解》 · 5 灵石")
+		_sect_button(box,site,"inscribe","拓印《归墟道卷》 · 3 灵石")
+	else:
+		var sword := site == "sect.jianhe"
+		var hall: Dictionary = book.halls[site]
+		_header(box,"青玄剑宗  ·  陆停云" if sword else "百草灵谷  ·  沈青萝","《剑河真解》  ·  可至结丹圆满，主修攻击 +5" if sword else "《百露丹经》  ·  可至元婴圆满，主修气血 +80、治疗 +25%")
+		box.add_child(DhxTheme.label("药库 %d / 24 株     弟子累计行功 %d 日     每%s日收药五株，行功每日耗两株" % [hall.herbs,hall.training_days,"三" if sword else "两"],15,DhxTheme.JADE_BRIGHT))
+		if member == site:
+			box.add_child(DhxTheme.label("外门弟子    门贡 %d    离开后保留所学，门贡清零。" % book.contribution,16))
+			_sect_button(box,site,"donate","交灵草 3 株 · 获 3 门贡")
+			_sect_button(box,site,"study","请授功法 · 3 门贡")
+			_sect_button(box,site,"leave","确认离开 · 清空门贡" if confirm else "辞别师门",not confirm)
+		else:
+			if not confirm and not book.get("member"):
+				_sect_button(box,site,"join","拜入外门 · 需炼气境")
+			elif book.get("member"):
+				box.add_child(DhxTheme.label("已有师承，需先回原分院辞别。",15))
+			box.add_child(DhxTheme.label("动手后分院永久敌对。击杀弟子增加 30 业障，秘籍落地，需自行拾取。",15,DhxTheme.GOLD))
+			_sect_button(box,site,"attack","确认袭击 · 永久敌对" if confirm else "夺取功法…",not confirm)
+	_message_label(box)
+	_footer(box)
+
+func _sect_button(box: VBoxContainer, site: String, action: String, title: String, confirm: bool = false) -> void:
+	var b := DhxTheme.button(title,"PaperButton")
+	b.name = "Sect_" + action
+	if confirm:
+		b.pressed.connect(open_sect.bind(site,true))
+	else:
+		b.pressed.connect(sect_requested.emit.bind(site,action))
+	box.add_child(b)
+
+## 刷新后继续选中同一人，即使行程改变了距离排序。
+func open_journal(selected: String = "", raw: String = "") -> void:
+	_journal_raw = raw if raw != "" else str(session.get_village())
+	var parsed: Variant = JSON.parse_string(_journal_raw)
+	var book: Dictionary = parsed if parsed is Dictionary else {}
+	var rows: Array = book.get("residents", [])
+	var box := _reset("journal", 840.0)
+	var sects: Dictionary = JSON.parse_string(str(session.get_sects()))
+	var path := "散修"
+	if sects.get("member") != null:
+		path = ("青玄剑宗" if sects.member == "sect.jianhe" else "百草灵谷") + "外门  ·  门贡 %d" % int(sects.contribution)
+	_header(box, "观人札记", path + "　　 每逢整点结算工钱与饭钱，离村后村民仍照常生活。")
+	if rows.is_empty():
+		box.add_child(DhxTheme.label("此处暂无村民。去石灯渡街头或客栈看看吧。" if not book.is_empty() else "未能读取村账，请关闭后重试。", 16))
+		for id in ["sect.jianhe","sect.bailu"]:
+			var hall: Dictionary = sects.halls[id]
+			var title := "青玄剑宗" if id == "sect.jianhe" else "百草灵谷"
+			box.add_child(DhxTheme.label("%s　·　药库 %d / 24　·　弟子行功 %d 日　%s" % [title,hall.herbs,hall.training_days,"敌对" if hall.hostile else ""],16,DhxTheme.JADE_BRIGHT))
+		_footer(box)
+		return
+	var totals := DhxTheme.label("谷圃  %d 穗　　 公仓  %d 份　·　已订 %d 份　　 村库  %d 铜" % [int(book.field), int(book.grain), int(book.reserved), int(book.treasury)], 16, DhxTheme.GOLD)
+	totals.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(totals)
+	var current: Dictionary = rows[0]
+	for row: Dictionary in rows:
+		if str(row.id) == selected:
+			current = row
+	_journal_id = str(current.id)
+	var cols := DhxTheme.hbox(18)
+	box.add_child(cols)
+	var list := DhxTheme.vbox(6)
+	list.name = "JournalResidents"
+	cols.add_child(list)
+	for row: Dictionary in rows:
+		var active := str(row.id) == _journal_id
+		var name_text := str(row.name) + ("  ·  身旁" if row.nearby else "")
+		var btn := DhxTheme.button(name_text, "PrimaryButton" if active else "PaperButton", 200.0)
+		btn.pressed.connect(open_journal.bind(str(row.id)))
+		list.add_child(btn)
+	var card := DhxTheme.row_panel(true)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(card)
+	var detail := DhxTheme.vbox(7)
+	card.add_child(detail)
+	detail.add_child(DhxTheme.label("%s   ·   %s" % [current.name, current.activity], 20, DhxTheme.GOLD))
+	detail.add_child(DhxTheme.label("饥饿  %d / 100　　 钱袋  %d 铜　　 好感  %+d" % [int(current.hunger), int(current.copper), int(current.favor)], 16))
+	detail.add_child(DhxTheme.separator())
+	detail.add_child(DhxTheme.label("打算  ·  " + str(current.intention), 17, DhxTheme.JADE_BRIGHT))
+	var reason := DhxTheme.label(str(current.reason), 15)
+	reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.add_child(reason)
+	detail.add_child(DhxTheme.label("近期收支", 15, DhxTheme.GOLD))
+	var recent: Array = current.recent
+	var history := DhxTheme.label("尚无收支记录" if recent.is_empty() else "\n".join(recent), 14, DhxTheme.PAPER_DIM)
+	history.name = "JournalHistory"
+	history.custom_minimum_size.y = 132
+	detail.add_child(history)
+	var actions := DhxTheme.hbox(12)
+	detail.add_child(actions)
+	var invite := DhxTheme.button("请吃饭 · %d 铜" % int(book.price), "PrimaryButton", 156.0)
+	invite.name = "InviteMeal"
+	invite.disabled = current.invite_block != null
+	invite.pressed.connect(invite_meal_requested.emit.bind(_journal_id))
+	actions.add_child(invite)
+	actions.add_child(DhxTheme.label(str(current.invite_block) if invite.disabled else "公仓扣 1 份粮，好感 +5", 14, DhxTheme.PAPER_DIM))
+	_footer(box, "合上札记 (N)")
+
+func open_npc(npc: Dictionary) -> void:
+	var box := _reset("npc", 640.0)
+	_header(box, str(npc.get("name", "村民")), str(npc.get("activity", "")))
+	_npc_id = str(npc.get("def_id", ""))
+	var greeting := str(npc.get("greeting", ""))
+	if greeting != "":
+		var body := DhxTheme.label(greeting, 17, DhxTheme.PAPER)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(body)
+	box.add_child(DhxTheme.separator())
+	var resp := DhxTheme.label("", 16, DhxTheme.JADE_BRIGHT)
+	resp.name = "DialogueResponse"
+	resp.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	resp.visible = false
+	box.add_child(resp)
+	var topics: Array = npc.get("topics", [])
+	if topics.is_empty():
+		box.add_child(DhxTheme.label("（这位村民没有更多可谈的话。）", 14, DhxTheme.MUTED))
+	else:
+		box.add_child(DhxTheme.label("可谈的话题", 15, DhxTheme.GOLD))
+		for tp in topics:
+			if not (tp is Dictionary):
+				continue
+			var td: Dictionary = tp
+			var row := DhxTheme.hbox(8)
+			box.add_child(row)
+			var b := DhxTheme.button(str(td.get("label", "")), "PaperButton")
+			b.disabled = not bool(td.get("available", true))
+			b.pressed.connect(_on_topic_pressed.bind(_npc_id, str(td.get("id", ""))))
+			row.add_child(b)
+			var hint := ""
+			if td.get("hint", null) != null:
+				hint = str(td.get("hint", ""))
+			elif bool(td.get("done", false)):
+				hint = "已谈过"
+			if hint != "":
+				row.add_child(DhxTheme.label(hint, 13, DhxTheme.MUTED))
+	var journal := DhxTheme.button("观人札记 · 请客 (N)", "PaperButton")
+	journal.name = "OpenJournal"
+	journal.pressed.connect(open_journal.bind(_npc_id))
+	box.add_child(journal)
+	_message_label(box)
+	_footer(box)
+
+func notify_dialogue(text: String) -> void:
+	if _kind != "npc":
+		return
+	var node := find_child("DialogueResponse", true, false)
+	if node != null and node is Label:
+		var l: Label = node
+		l.text = text
+		l.visible = text != ""
+
+# ---------------------------------------------------------------------------
 # 对话
 # ---------------------------------------------------------------------------
 
@@ -589,6 +1047,72 @@ func open_dialogue(title: String, text: String) -> void:
 	var body := DhxTheme.label(text, 17, DhxTheme.PAPER)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(body)
+	_footer(box)
+
+# ---------------------------------------------------------------------------
+# 道法图鉴（M2：八式神通 + 五行连携规则）
+# ---------------------------------------------------------------------------
+
+func _codex_text(text: String, color: Color, size: int = 13) -> Label:
+	var l := DhxTheme.label(text, size, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(320.0, 0.0)
+	return l
+
+func _codex_skill_card(s: Dictionary) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.theme_type_variation = &"FlatPanel"
+	card.custom_minimum_size = Vector2(292.0, 0.0)
+	var col := DhxTheme.vbox(2)
+	card.add_child(col)
+	var head := DhxTheme.hbox(6)
+	col.add_child(head)
+	var el := str(s.get("element", ""))
+	var el_col := DhxTheme.element_color(el) if el != "" else DhxTheme.MUTED
+	var badge := DhxTheme.label(DhxTheme.element_label(el), 13, el_col.lightened(0.18))
+	badge.custom_minimum_size = Vector2(18.0, 0.0)
+	head.add_child(badge)
+	var nm := DhxTheme.label(str(s.get("name", "")), 15, DhxTheme.PAPER)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nm.clip_text = true
+	head.add_child(nm)
+	head.add_child(DhxTheme.label(str(s.get("hotkey", "")), 13, DhxTheme.GOLD))
+	var desc := DhxTheme.label(str(s.get("desc", "")), 12, DhxTheme.PAPER_DIM)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size = Vector2(264.0, 0.0)
+	col.add_child(desc)
+	var meta := "灵力 %d · 冷却 %.1f 秒" % [int(s.get("mana_cost", 0)), float(int(s.get("cooldown_ticks", 0))) / 60.0]
+	col.add_child(DhxTheme.label(meta, 11, DhxTheme.MUTED))
+	return card
+
+func open_codex(view: Dictionary) -> void:
+	var box := _reset("codex", 1040.0)
+	_header(box, "道法图鉴 · 五行连携", "先以元素命中留下灵印，再以相生或相克之法衔接；同元素只刷新灵印，连携后灵印消耗。")
+	var cols := DhxTheme.hbox(18)
+	box.add_child(cols)
+	var left := DhxTheme.vbox(6)
+	left.custom_minimum_size = Vector2(600.0, 0.0)
+	cols.add_child(left)
+	var skills: Array = view.get("skills", [])
+	left.add_child(DhxTheme.label("神通 · %d 式" % skills.size(), 18, DhxTheme.GOLD))
+	var grid := GridContainer.new()
+	grid.name = "CodexSkillGrid"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 6)
+	left.add_child(grid)
+	for s in skills:
+		if s is Dictionary:
+			grid.add_child(_codex_skill_card(s))
+	var right := DhxTheme.vbox(6)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(right)
+	right.add_child(DhxTheme.label("五行相生", 18, DhxTheme.GOLD))
+	right.add_child(_codex_text("木 → 火 → 土 → 金 → 水 → 木\n旧灵印生新法：额外伤害 ×1.20，并返还灵力 +5。", DhxTheme.JADE_BRIGHT))
+	right.add_child(DhxTheme.label("五行相克", 18, DhxTheme.GOLD))
+	right.add_child(_codex_text("木克土 · 土克水 · 水克火 · 火克金 · 金克木\n新法克旧灵印：额外伤害 ×1.15；打断非首领前摇并令其失衡 0.8 秒（首领免疫打断）。", Color(0.98, 0.68, 0.42)))
+	right.add_child(DhxTheme.label("实战连携", 18, DhxTheme.GOLD))
+	right.add_child(_codex_text("· 青元剑气(木) → 赤炎火球(火)\n  木生火·共鸣：爆发回灵，适合持久对耗。\n· 青元剑气(木) → 庚金剑气(金)\n  金克木·破招：打断敌招，适合抢攻。\n· 庚金剑气(金) → 玄水寒潮(水)\n  金生水·共鸣：远程消耗并迟滞敌人。\n· 赤炎火球(火) → 玄水寒潮(水)\n  水克火·破招：先灼烧后控场。\n· 回春诀(木/X) 回复气血并驱散异常；\n  灵盾术(土/R) 受土灵根亲和加成。\n· 妖敌：北侧赤焰妖狐(火)惧寒潮；\n  南侧玄铁残傀(金)惧火法；功法被动随主修生效。", DhxTheme.PAPER))
 	_footer(box)
 
 # ---------------------------------------------------------------------------

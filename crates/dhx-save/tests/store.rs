@@ -50,6 +50,11 @@ fn sample(tick: u64, copper: u32) -> SaveData {
                 ..Equipment::default()
             },
             next_item_id: 2,
+            learned_techniques: vec!["tech.yinqi".to_string()],
+            active_technique: Some("tech.yinqi".to_string()),
+            topic_flags: vec![],
+            craft_job: None,
+            technique_proficiency: std::collections::BTreeMap::new(),
         },
         quests: vec![QuestSave {
             id: "quest.shidengdu.wolf_king".to_string(),
@@ -67,6 +72,10 @@ fn sample(tick: u64, copper: u32) -> SaveData {
         next_entity_id: 100051,
         next_event_id: 42,
         karma_ledger: vec![],
+        village: None,
+        sects: Default::default(),
+        harvest_until: Default::default(),
+        npcs: vec![],
     }
 }
 

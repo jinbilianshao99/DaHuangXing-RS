@@ -1,133 +1,161 @@
 # 凡人问仙录·大荒行（DaHuangXing-RS）
 
-> 2D 俯视角实时动作 RPG + 沙盒修仙模拟（单机离线）。当前版本 **0.2.0**，里程碑 **M3：修炼与突破**（在 M1 首个可玩垂直切片之上迭代）。
-> 设计总纲见 `DaHuangXing-RS-Design-v2.0.md`；实现事实见 `docs/`。
+> 2D 俯视角即时战斗与沙盒修仙，单机离线。当前源码 **0.8.0「雾汀问道」**。村民按时买饭做工，两个门派各自收药修行。玩家可以拜师、夺卷或独自参悟遗刻。
+> 设计总纲见 [DaHuangXing-RS-Design-v2.0.md](DaHuangXing-RS-Design-v2.0.md)；实现事实、测试证据与已知限制见 [docs/](docs/)。
 
 ## 软件简介
 
-玩家在原创东方玄幻世界「大荒」中从凡人起步。M1 交付设计稿 §0.1 定义的首个可玩闭环：
+玩家在原创东方玄幻世界「大荒」中从凡人起步，可走修炼突破、除魔悬赏、采集炼药、结交 NPC、探索村落与密林等路线。首个可玩闭环（M1）为：
 
-**创建人物 → 石灯渡悬赏板接榜 → 过桥进入黑风林 → 实时战斗、拾取并穿戴装备 → 击败首领「黑风狼王」获 30 功德 → 返回悬赏板领奖 → 三槽存档 → 关闭重开后读档恢复。**
+**创建人物 → 石灯渡悬赏板接榜 → 过桥进入黑风林 → 实时战斗、拾取并穿戴装备 → 击败首领「黑风狼王」获 30 功德 → 返回悬赏板领奖 → 三槽存档 → 重开读档恢复。**
 
-权威游戏逻辑全部在 Rust（`dhx-sim`，60Hz 固定 tick、确定性随机、bevy_ecs 独立使用）；Godot 4.7.2 只做输入采样、渲染与 UI。
+权威游戏逻辑全部在 Rust（`dhx-sim`，60Hz 固定 tick、确定性随机、bevy_ecs 独立使用）；Godot 4.7.2 只做输入采样、渲染与 UI。客户端不自行计算伤害、冷却或五行连携。
 
-## 核心功能（M1 实际范围）
+## 核心功能
 
-- **建角**：姓名（1–16 字）、5 种出身（农家/孤儿/商贾/武者/修仙世家，各带初始物品与属性修正）、年龄 16–30、灵根（单/双/天灵根，五行亲和）、五项属性（根骨/悟性/气运/神识/气质，基础 50 + 10 点可分配）、随机开局。
-- **即时战斗**：WASD 移动、鼠标瞄准、左键普攻（扇形）、右键格挡（减伤 50%，移速 60%）、Q 青元剑气（木·直线弹道）、E 赤炎火球（火·范围+灼烧）、R 灵盾术（护盾）、F/Space 遁术（位移）。前摇/后摇/冷却/灵力消耗、五行克制（1.25/0.8）、灵根亲和（+10%/+15%）、暴击（气运）。
-- **敌人**：黑风狼（近战）、毒藤妖（远程·中毒）、影魅（潜行突袭）、黑风狼王（首领：半血狂暴、震地预警圈、蓄力冲锋预警线、召唤狼群）。
-- **掉落与装备**：12 件装备模板（主武器/衣甲/头部/鞋履/饰品两槽）、2 种消耗品、4 种材料；30 格背包；穿脱实时更新派生属性；满包不销毁物品。
-- **悬赏与因果**：接榜（需在悬赏板前）→ 击败目标 → 领奖（幂等，需在板前）；功德账本与事件；死亡损失 10% 铜钱并回村半血复活。
-- **地图**：石灯渡 40×30（村落、石桥、传送点、悬赏板、6 位 NPC）、黑风林 56×44（14 个敌人含首领）；圆-格碰撞、子步进防穿透、沿墙滑动。
-- **修炼与突破（M3）**：打坐（Z）或修炼面板（C）每秒按环境倍率获得修为；闭关（1/7/30/90 日）批量推进世界时间并按日结算修为（修为圆满可冲关、寿元耗尽或身死时提前结束）；境界 凡人→炼气一至九层→筑基/结丹/元婴/化神（前·中·后·圆满），小境界自动精进，大境界在修炼面板「冲关！」（成功率=基础+灵根+悟性+气运+场地，失败损失修为/寿元/气血并计入历史，耗时 14 日）；寿元按境界基础值+增减账本计算，闭关/冲关推进年龄，寿元将尽提示、寿尽坐化；修炼环境：石灯渡·老槐树下（静室 ×1.5）、黑风林·古灵脉（×2.5）。
-- **存档**：三槽；`manifest + generations + blake3 校验`；保留最近两代；最新代损坏自动回退上一代；拒绝覆盖损坏档。
-- **CLI**：`dhx validate / simulate / replay / inspect-save`。
-- **UI**：主菜单、建角、世界+HUD、行囊/装备、悬赏、NPC 对话、存读档、暂停、结算；宣纸墨色+玉/古铜主题；危险预警用形状+文字+颜色。
+### 雾汀谷行路指南
+
+1. 在石灯渡广场向北走到牌坊，按 G 进谷。南岸有三丛灵草和东滩灵晶。灵草通常六小时再生，灵晶需一日。C 可安全休整一日，寿元照走，村账、分院与草木一起结算。
+2. 主修《引气诀》后在溪心洗髓台按 C。每个实际闭关日消耗一株灵草，或用一枚回气丹换三倍日收益。回气丹也能在战斗中回蓝。药铺丹炉用两株灵草和十铜可炼一枚。进阶受功法倍率、灵根、悟性和场地影响。
+3. 引气诀至炼气九层。长春功、焚天诀、金刚诀至筑基圆满。剑河真解、百露丹经、归墟道卷分别至结丹、元婴、化神圆满。到顶须改修，换回低于自身境界的功法也无法继续炼化。每次实际冲关耗一枚下品灵石和十四日，失败也会消耗。
+4. 北岸西边为青玄剑宗，东边为百草灵谷。炼气后可任选一家加入，交三株灵草得三门贡，再请授功法。辞门会清空门贡，保留所学。外人也可确认袭击，分院永久敌对，击杀驻守弟子增加 30 业障，落地秘籍要拾取。
+5. 散修可到北岸正中寻遗刻。炼气后用五枚灵石追摹剑河真解，结丹后用三枚灵石拓印归墟道卷。三条路线都需按 I 研习并设为主修。不必先打狼王。
+
+
+- **建角**：姓名（1–16 字）、5 种出身（各带初始物品、属性修正与铜钱）、年龄 16–30、灵根（单/双/天灵根，五行亲和）、五项属性（基础 50 + 10 点可分配）、随机开局。
+- **M2 即时战斗**：WASD 移动、鼠标瞄准、左键普攻、右键格挡、Q/E/R/F/T/V/X 八式神通；前摇、后摇、冷却、灵力消耗、暴击与格挡。
+  - 八式神通覆盖金、木、水、火、土：普攻、青元剑气（木·弹道）、赤炎火球（火·范围+灼烧）、玄水寒潮（水·范围+寒滞减速）、庚金剑气（金·直线贯穿，遇墙即止）、回春诀（木·回复气血并驱散异常）、灵盾术（土·护盾，受土灵根亲和加成）、遁术（位移）。
+  - **五行灵印**：元素伤害命中存活敌人后留下 5 秒灵印，HUD 敌人头顶显示「金/木/水/火/土」徽记。
+  - **相生·共鸣**：旧灵印生新法（如木印遇火、金印遇水、水印遇木），本次伤害 ×1.20，并返还灵力 5 点（不超过上限）。
+  - **相克·破招**：新法克旧灵印（如金破木印、水破火印、火破金印），本次伤害 ×1.15；若敌人正在前摇/冲锋且不是首领，则打断并使其失衡 0.8 秒。首领免疫打断，但仍承受破招增伤。
+  - 连携后消耗旧灵印；同元素只刷新；两种可玩路线：木火相生回灵续航流、金木相克破招抢攻流（另可用玄水迟滞与回春诀提高容错）。
+- **v0.7.0 功法熟练度**：每门已习得功法独立累计熟练点，五档门槛 `0/60/180/420/840`。主修打坐每满60 tick +1（血蓝已满也积累）；成功结算匹配元素的主动神通 +2（通用引气诀匹配任意元素神通，长春/焚天/金刚只匹配木/火/土；被拒绝的施法不加）。被动效果倍率 `100%/110%/120%/130%/150%`，例：引气诀灵力上限+20→+22/+24/+26/+30；长春功回春加成+30%→+33%/+36%/+39%/+45%。匹配神通耗蓝减免 `0/1/2/3/4` 点（不低于0；通用引气诀作用于全部神通，其余仅对应元素）。切修保留各功法熟练点，仅当前主修增长；跨档提高上限不免费补满当前血蓝。行囊功法卡显示熟练档位/进度/倍率/减免，HUD技能栏显示减免后的实际耗蓝。熟练点随存档保存，旧JSON缺字段按空表读取，未知或未习得ID在读档时忽略。
+- **v0.6.0 石灯渡工坊**：药铺内丹炉（`cabinet.herb`，按 G）可炼金创药、回气丹、赤羽回元丹；铁匠铺锻炉（`anvil.forge`，按 G）可炼赤羽法衣、傀心玄甲。开工即托管并扣材料/铜钱，同一时间仅一个任务；工作期间可取消全额返还，完工自动入包，满包则暂存工位待领取。工坊面板显示配方、持有/需求、工期、进度与禁用原因。赤羽回元丹服后回复70气血与70灵力；赤羽法衣攻+3/防+5/血+15/灵+25；傀心玄甲防+12/血+50。存档保留托管任务，读档按剩余工期继续，不重复扣料/发奖。
+- **v0.5.0 功法战斗被动**：只有已研习且当前主修的功法提供被动；换修后派生属性立即重算，不赠送回血或回灵。引气诀：灵力上限 +20；长春功：气血上限 +40、木系直接伤害 +10%、回春治疗 +30%；焚天诀：灵力上限 +10、攻击 +2、火系直接伤害 +20%；金刚诀：气血上限 +60、防御 +5、灵盾术护盾 +20%。无主修功法时不获得任何战斗加成；读档同样重算并忽略未研习的伪造主修 id。
+- **v0.5.0 五行异兽与材料**：黑风林新增两只可选精英——北侧支路 `(52,18)` 的赤焰妖狐（火系远程，会留下灼烧，弱水；掉落火狐尾羽概率 70%），南侧乱石 `(46,41)` 的玄铁残傀（金系近战，防御 22、气血 220，惧火法；必掉玄铁傀心）。二者不在主线必经路上，不阻挡通往首领；新增材料火狐尾羽、玄铁傀心，可在行囊查看，暂无炼器配方。外形为原创程序化绘制，未引入新第三方素材。
+- **敌人**：黑风狼（近战）、毒藤妖（远程·中毒）、影魅（潜行突袭）、赤焰妖狐（远程火法·灼烧）、玄铁残傀（高防近战）、黑风狼王（半血狂暴、震地预警圈、蓄力冲锋预警线、召唤狼群）。寒滞将敌人追击/走位移速降至 65%；黑风林 17 个敌人（16 普通 + 首领）。
+- **掉落与装备**：14 件装备模板、3 种消耗品、7 种材料（含下品灵石）、7 本秘籍，共 31 种物品，30 格背包；穿脱实时更新派生属性；满包不销毁物品。5 条生产配方消耗材料与铜钱产出丹药/法衣/重甲。
+- **悬赏与因果**：接榜（需在悬赏板前）→ 击败目标 → 领奖（幂等，需在板前）；功德/业障账本；死亡损失 10% 铜钱并回村半血复活。
+- **修为与寿元**　Z 调息恢复气血灵力、温养熟练度。C 炼化灵草或回气丹才获得修为。老槐树下、洗髓台、黑风林古灵脉分别提供 1.5、2、2.5 倍收益。大境界需冲关，失败会损失修为、寿元与气血。
+- **世界与传承**　7 门心法，8 张地图，8 位村民和 2 位驻守弟子。N 观人札记显示本地村民的打算、钱袋、饥饿、好感和近期收支。靠近饥饿的村民可以用 4 铜请客。
+- **存档**：三槽；`manifest + generations + blake3` 校验；保留最近两代；最新代损坏自动回退上一代；拒绝覆盖损坏档。当前 `save_schema = 3`；内容 digest 变化会拒绝旧档，未实现跨版本迁移。
+- **CLI**：`dhx validate / simulate / replay / inspect-save`；回放夹具 [fixtures/m1.replay.json](fixtures/m1.replay.json) 在 v0.5.0 重新生成并校验通过（hash `1b43ff3a…d42055`，karma 30、copper 493、ticks 17283）。
+- **界面**：主菜单、建角、世界+HUD、行囊/装备与功法、悬赏、NPC 对话、修炼、存读档、暂停、结算，以及 M2 新增的 **道法图鉴（B）**；宣纸墨色 + 玉/古铜主题；底部八格技能栏显示五行徽记与冷却；剑气有瞬发剑虹，灵印有元素徽记，连携有扩散灵环、飘字与提示。危险预警用形状 + 文字 + 颜色，不依赖单一颜色。
 
 ## 系统要求
 
-- **运行游戏**：Windows x86_64，支持 OpenGL 3.3（本机验证：NVIDIA RTX 3060，Godot 4.7.2-stable 便携版）。
+- **运行游戏**：Windows x86_64，支持 OpenGL 3.3（本机实测：NVIDIA RTX 3060，Godot 4.7.2-stable）。
 - **构建 Rust**：Rust stable **1.100.1**（`rust-toolchain.toml` 固定，含 rustfmt/clippy），Edition 2024。首次构建需联网拉取 crates。
-- **Godot**：**4.7.2-stable** Windows x86_64 便携版放在 `tools/godot/`（已加入 `.gitignore`，不入库）。GDExtension 以 API 4.7 编译，运行时须 ≥ 4.7。
-- **未验证平台**：Linux x86_64、Web（Wasm）、macOS、移动端。
+- **Godot**：**4.7.2-stable** Windows x86_64 便携版位于 `tools/godot/`（被 `.gitignore` 忽略）。GDExtension 以 API 4.7 编译，运行时须 ≥ 4.7。
+- **未验证平台**：Linux 桌面图形实机、Web（Wasm）、macOS、移动端。
 
 ## 目录结构
 
-```
+```text
 DaHuangXing-RS/
 ├── AGENTS.md / REQUIREMENTS.md / DaHuangXing-RS-Design-v2.0.md
 ├── Cargo.toml / Cargo.lock / rust-toolchain.toml / README.md / CHANGELOG.md
 ├── crates/
-│   ├── dhx-model/    强类型 ID、定点几何、五行、角色档案、命令/事件/视图/存档 DTO、DetRng
-│   ├── dhx-content/  5 个 TOML 加载、交叉校验、地图可达性 BFS、blake3 digest
-│   ├── dhx-sim/      权威模拟：Game 门面、11 个固定顺序系统、规则、刷怪/切图、视图、bot
+│   ├── dhx-model/    强类型 ID、定点几何、五行、命令/事件/视图/存档 DTO、DetRng
+│   ├── dhx-content/  7 个 TOML 加载、交叉校验、地图可达性 BFS、blake3 digest
+│   ├── dhx-sim/      权威模拟：Game 门面、固定串行系统、战斗/修炼/世界规则、视图、bot
 │   ├── dhx-save/     三槽原子存档（manifest/generations/校验/回退）
 │   ├── dhx-godot/    cdylib GDExtension 桥（GameSession，JSON 接口）
 │   └── dhx-cli/      bin dhx：validate / simulate / replay / inspect-save
-├── data/             内容定义：skills/items/enemies/quests/maps.toml（权威来源）
-├── fixtures/         m1.replay.json（回放夹具）
-├── godot/            Godot 工程：project.godot、scenes/main.tscn、scripts/*.gd、extensions/、data/、tests/、assets/
-├── docs/             ARCHITECTURE / DESIGN / ROADMAP / ACCEPTANCE / DECISIONS / TEST_PLAN / TEST_REPORT / PROGRESS / HANDOFF / BRIDGE / ASSETS
-├── scripts/          gen_maps.py、sync_data.ps1、build_extension.ps1、check.ps1、run_godot.ps1
-├── artifacts/        screenshots/（实机 E2E 截图，不入库）
+├── data/             内容定义：skills/items/enemies/quests/maps/cultivation/techniques.toml
+├── fixtures/         m1.replay.json（验收回放夹具）
+├── godot/            Godot 工程：scripts/*.gd、scenes/、extensions/、data/、tests/、assets/
+├── docs/             DESIGN / ROADMAP / PROGRESS / HANDOFF / TEST_REPORT / DECISIONS / BRIDGE / ASSETS 等
+├── scripts/          gen_maps.py、sync_data.ps1、build_extension.ps1、check.ps1、run_godot.ps1 等
+├── artifacts/        实机 E2E 日志与截图（不入库）
 └── tools/            godot/（便携版，不入库）
 ```
 
 ## 构建方法
 
 ```powershell
-# 1) Rust 工作区（debug 检查 / 测试 / release）
+cd E:\Code\rust\DaHuangXing-RS
+
+# 1) Rust 工作区（格式 / 检查 / 静态检查 / 测试 / 发布构建）
+cargo fmt --all -- --check
 cargo check --workspace --all-targets --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo build --workspace --release --locked
 
-# 2) 把内容定义同步进 Godot 工程（data/*.toml → godot/data/）
+# 2) 内容定义同步到 Godot 工程（data/*.toml → godot/data/）
 .\scripts\sync_data.ps1
 
-# 3) 构建 GDExtension 并复制到 godot/extensions/bin/
-.\scripts\build_extension.ps1            # debug
-.\scripts\build_extension.ps1 -Release   # release（推荐）
+# 3) 构建并复制 GDExtension（-Release 用于正式运行/导出）
+.\scripts\build_extension.ps1 -Release
 
-# 4) 一键质量门禁（fmt + check + clippy -D warnings + test + release + 同步 + Godot 冒烟）
+# 4) 一键质量门禁（以上 Rust 门禁 + 同步 + 扩展 + Godot 导入与桥接冒烟）
 .\scripts\check.ps1
 ```
 
-> 首次在无 `.godot` 缓存的干净检出上运行 Godot 前，先导入一次资源：
-> `tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path godot --import`
-> （导入会把 `res://extensions/dhx.gdextension` 写入 `.godot/extension_list.cfg`，否则 `GameSession` 类不会被注册。）
+首次在无 `.godot` 缓存的检出上运行 Godot 前先导入一次：`tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path godot --import`。
 
-## 下载与安装（v0.1.0 发行包）
-
-GitHub Release 页面 <https://github.com/jinbilianshao99/DaHuangXing-RS/releases/tag/v0.2.0> 提供（上一版 `v0.1.0` 仍保留）：
-
-| 平台 | 文件 | 说明 |
-|---|---|---|
-| Windows x86_64 | `DaHuangXing-RS-v0.2.0-windows-x86_64-setup.exe` | NSIS 安装向导，**可选择安装目录**（默认 `%LOCALAPPDATA%\Programs\DaHuangXing-RS`），创建快捷方式与卸载程序，无需管理员权限 |
-| Linux x86_64 | `DaHuangXing-RS-v0.2.0-linux-x86_64-installer.sh` | 自解压安装器：交互式询问目录或 `--dir <目录> --yes`（默认 `~/.local/share/DaHuangXing-RS`），创建桌面项与 `~/.local/bin/dahuangxing-rs` |
-| Linux 免安装 | `DaHuangXing-RS-v0.2.0-linux-x86_64.tar.gz` | 解压后运行 `DaHuangXing-RS/DaHuangXing-RS.x86_64` |
-| 校验 | `SHA256SUMS.txt` | SHA-256 校验值 |
-
-Web（Wasm）与 macOS 包本版不提供。安装细节、构建步骤与验证记录见 `docs/RELEASE.md`。
-
-## 快速开始
+## 运行与安装
 
 ```powershell
 .\scripts\run_godot.ps1
+# 或
+.\tools\godot\Godot_v4.7.2-stable_win64.exe --path godot
 ```
 
-或用便携版直接运行：`tools\godot\Godot_v4.7.2-stable_win64.exe --path godot`。
+- 当前源码版本为 **v0.8.0**；[下载 Windows / Linux 安装包](https://github.com/jinbilianshao99/DaHuangXing-RS/releases/tag/v0.8.0)。
+- **v0.8.0 本地安装包**：状态、大小、SHA-256 与验证记录以 [docs/RELEASE.md](docs/RELEASE.md) 当次记录为准；`dist/release/` 同时保留历史包，`SHA256SUMS.txt` 只列当前版本。
+- 安装/卸载说明、NSIS 静默安装参数与 Linux 自解压安装器用法见 [docs/RELEASE.md](docs/RELEASE.md)。
 
-进入游戏后：
+## 快速开始
+
 1. 主菜单点「新游戏」→ 填写姓名、选出身与灵根、分配属性 → 「踏入大荒」。
-2. 在石灯渡向上走到村中**悬赏板**，按 **G** 打开悬赏面板 → 点「接取悬赏」→ Esc 关闭。
-3. 向右走过石桥到 **传送点**，按 **G** 进入黑风林。
-4. 沿林间小路向东推进：左键普攻、Q/E 远程技能、R 开盾、右键格挡、F 或 Space 遁术闪避；首领半血后会震地（红圈）与冲锋（预警线），注意走位。
-5. 拾取掉落的装备：按 **I** 打开行囊 → 点「装备」；消耗品点「使用」（或在安全处按 Z 打坐回血回灵）。
-6. 击败黑风狼王获得 30 功德、任务完成 → 原路返回石灯渡悬赏板按 G → 点「领取奖赏」。
-7. 按 **K** 打开存读档面板 → 槽位 1「保存」；Esc 暂停 →「返回主菜单」→「读取存档」→ 槽位 1「读取」即可恢复。
-8. 按 **C** 打开修炼面板：点「闭关 90 日」积攒修为（小境界自动精进），炼气九层圆满后点「冲关！」突破筑基。
+2. 进村后可按 **B** 打开「道法图鉴」查看八式神通、相生相克表与连招示例。
+3. 向上走到村中悬赏板按 **G** →「接取悬赏」→ Esc 关闭；向右过石桥到传送点按 **G** 进入黑风林。
+4. 战斗中：先按 **Q** 青元剑气留木印，再按 **E** 赤炎火球触发「木生火·共鸣」回灵，或按 **T** 庚金剑气触发「金克木·破招」打断非首领敌人；**V** 玄水寒潮可迟滞敌人；气血不足按 **X** 回春诀回复并祛毒；**R** 灵盾、右键格挡、**F/Space** 遁术。
+5. 拾取掉落：按 **I** 开行囊，点「装备」或「使用」；安全处按 **Z** 打坐回血回灵。
+6. 击败黑风狼王获 30 功德、任务完成 → 原路回石灯渡悬赏板按 G →「领取奖赏」。
+7. 按 **K** 保存到槽位 1；Esc 暂停 →「返回主菜单」→「读取存档」→ 槽位 1「读取」恢复。
+8. 向村长请教引气入体之法，按 I 研习《引气诀》。按 C 查看主修日收益、材料、环境与冲关条件。按 I 切换主修。
+9. 想试新异兽：进黑风林后在中段向北支路找赤焰妖狐（用水系玄水寒潮可迟滞并克制，小心灼烧）；向南侧乱石找玄铁残傀（用火系赤炎火球可克制其金身，物理硬拼较慢）。两者是可选挑战，击杀后的新素材目前仅作为稀有材料收藏。
 
 ## 操作键位
 
 | 按键 | 功能 |
 |---|---|
 | W A S D | 移动（按住） |
-| 鼠标 | 瞄准（决定普攻扇形与弹道方向） |
-| 鼠标左键 | 普攻（`skill.attack.basic`） |
+| 鼠标 | 瞄准（决定普攻扇形、弹道、剑气方向） |
+| 鼠标左键 | 普攻（`skill.attack.basic`，无灵力消耗，冷却 0.5 秒） |
 | 鼠标右键（按住） | 格挡（减伤 50%，移速 60%，格挡中不能施法） |
-| Q | 青元剑气（木·直线弹道，12 灵力） |
+| Q | 青元剑气（木·弹道，12 灵力，命中留木印） |
 | E | 赤炎火球（火·范围爆炸+灼烧，18 灵力） |
-| R | 灵盾术（护盾 40+神识×0.5，15 灵力） |
-| F / Space | 遁术（朝瞄准方向位移 30 格，10 灵力） |
-| G | 交互（悬赏板 / NPC 对话 / 传送点） |
-| Z | 打坐开关（每秒回 2% 气血、5% 灵力；移动/施法/格挡取消） |
-| I | 行囊与装备面板 |
+| V | 玄水寒潮（水·范围+寒滞减速，15 灵力） |
+| T | 庚金剑气（金·直线贯穿，16 灵力） |
+| X | 回春诀（木·回复气血并驱散中毒/灼烧/寒滞，22 灵力；满血且无异常时拒绝施放且不扣灵力） |
+| R | 灵盾术（土·护盾 40+神识×0.5，15 灵力，受土灵根亲和加成） |
+| F / Space | 遁术（朝瞄准方向位移 3 格，10 灵力） |
+| G | 交互（悬赏板 / NPC 对话 / 门 / 传送点 / 石碑） |
+| Z | 打坐开关（回血回灵；移动/施法/格挡取消） |
+| B | 道法图鉴（八式神通与五行连携） |
+| I | 行囊与装备面板（含功法研习/切换） |
 | M | 悬赏面板 |
 | K | 存读档面板 |
-| C | 修炼面板（打坐 / 闭关 / 冲关） |
+| C | 行功录（休整、炼化、冲关） |
+| N | 观人札记、请客 |
 | Esc | 关闭面板 / 暂停菜单（暂停冻结模拟） |
 
-面板打开时世界继续运行但角色输入被屏蔽；暂停菜单冻结模拟。按键在 `godot/scripts/main.gd` 运行时注册为 `dhx_move_*`、`dhx_attack`、`dhx_defend` 动作，其余在 `game.gd` 的 `_unhandled_input` 处理（键位重绑界面未实现）。
+面板打开时世界继续运行但角色输入被屏蔽；暂停菜单冻结模拟。键位重绑界面尚未实现。
+
+## 五行连携速查
+
+| 关系 | 规则 | 实战例子 |
+|---|---|---|
+| 相生·共鸣 | 旧灵印生新法：伤害 ×1.20，回灵 +5 | 木印(Q) → 火球(E)；金印(T) → 寒潮(V)；水印(V) → 青元(Q) |
+| 相克·破招 | 新法克旧灵印：伤害 ×1.15；打断非首领前摇/冲锋并失衡 0.8 秒 | 木印(Q) → 庚金(T)；火印(E) → 寒潮(V)；金印(T) → 火球(E) |
+| 同元素 | 仅刷新灵印，不触发连携 | 青元(Q) → 青元(Q) |
+| 其他组合 | 以新元素替换旧灵印 | 木印(Q) → 寒潮(V) 留下水印 |
+
+权威规则在 `crates/dhx-sim/src/rules.rs`（`reaction_between`、`MARK_DURATION_TICKS`、`RESONANCE_BONUS_BP`、`OVERCOME_BONUS_BP`、`OVERCOME_STAGGER_TICKS`、`CHILL_SPEED_BP`）；技能参数在 `data/skills.toml`。
 
 ## CLI 使用示例
 
@@ -139,15 +167,15 @@ cargo run -p dhx-cli -- inspect-save --root artifacts/sim-saves --slot 1
 ```
 
 - 退出码：0 通过；2 参数/配置/内容/存档错误；1 运行或验证失败。
-- `simulate` 用脚本玩家（真实命令 API）跑完整闭环，把最终快照存入槽 1 两次（两代）与槽 2/3，再从槽 1 读档重建并严格比较 `state_hash`（`reload_verified`）。缺省临时存档目录在结束后清理，传 `--saves-root` 可保留供 `inspect-save`。
-- `fixtures/m1.replay.json` 是**回放夹具**格式（seed/profile/expected_*）；不要用 `simulate --out` 直接覆盖它。
+- `simulate` 用脚本玩家（真实命令 API）跑完整闭环，将最终快照写入三槽并从槽 1 重建比较 `state_hash`（`reload_verified`）；传 `--saves-root` 可保留存档供 `inspect-save`。
+- `fixtures/m1.replay.json` 是回放夹具（seed/profile/expected_*），不要用 `simulate --out` 直接覆盖。
 
 ## 配置说明
 
-- **内容定义** `data/*.toml`（权威来源；`godot/data/` 是副本，改完需 `sync_data.ps1`）：`skills.toml`（5）、`items.toml`（19，含下品灵石）、`enemies.toml`（4）、`quests.toml`（1）、`maps.toml`（2，由 `scripts/gen_maps.py` 生成并自检可达性）、`cultivation.toml`（修炼/突破阈值、成功率、寿元、静室与灵脉）。每个文件 `schema_version = 1`，未知字段会被拒绝；改动会改变 `content_digest`，旧存档读档会被拒绝（当前无迁移）。
-- **地图**：`maps.toml` 的 `tiles` 为字符网格，`legend` 映射到 `grass/dark_grass/path/water/tree/rock/wall/floor/bridge`；`water/tree/rock/wall` 阻挡。修改地图请改 `scripts/gen_maps.py` 后重跑，避免手写错位。
-- **存档**：Godot 侧 `user://saves/slots/slot_<1..3>/{manifest.json, manifest.prev.json, generations/<gen>/world.json}`（Windows 位于 `%APPDATA%\Godot\app_userdata\凡人问仙录·大荒行\saves`）。CLI 用 `--root` 指定。
-- **桥接协议**：`docs/BRIDGE.md`（方法、命令、视图、事件字段）。
+- **内容定义** `data/*.toml`（权威来源；`godot/data/` 是副本，改完需 `sync_data.ps1`）：`skills.toml`（8）、`items.toml`（31）、`enemies.toml`（8）、`quests.toml`（1）、`maps.toml`（8，由 `scripts/gen_maps.py` 生成并自检可达性）、`cultivation.toml`（修炼/突破规则）、`techniques.toml`（7 门功法，各带 `[techniques.combat]` 被动）、`recipes.toml`（5 条炼丹/炼器配方）。每个文件 `schema_version = 1`，未知字段会被拒绝；改动会改变 `content_digest`，除原版 0.7.0 到本版的指定迁移外，摘要不符时会拒绝读档。
+- **技能组件**：`melee / projectile / shield / dash / beam / heal`；状态 `poison / burn / chill`。校验拒绝非法射程、宽度、治疗系数、冷却为 0 等。
+- **存档**：Godot 侧 `user://saves/slots/slot_<1..3>/{manifest.json, manifest.prev.json, generations/<gen>/world.json}`；CLI 用 `--root` 指定。
+- **桥接协议**：见 [docs/BRIDGE.md](docs/BRIDGE.md)（方法、命令、视图、事件字段）。
 
 ## 测试与验证
 
@@ -155,25 +183,30 @@ cargo run -p dhx-cli -- inspect-save --root artifacts/sim-saves --slot 1
 cargo test --workspace --locked
 tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path godot --script res://tests/smoke.gd
 tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path godot --quit-after 600 --script res://tests/ui_smoke.gd
-tools\godot\Godot_v4.7.2-stable_win64_console.exe --path godot --script res://tests/e2e_play.gd   # 窗口+真实输入+截图到 artifacts/screenshots/
+tools\godot\Godot_v4.7.2-stable_win64_console.exe --path godot --script res://tests/e2e_play.gd   # 窗口+真实输入+截图
 ```
 
-详细用例、结果与未执行项见 `docs/TEST_PLAN.md`、`docs/TEST_REPORT.md`、`docs/ACCEPTANCE.md`。
+M2 的 `crates/dhx-sim/tests/combat_m2.rs`（7 项）继续保留；v0.5.0 新增 `crates/dhx-sim/tests/combat_builds.rs`（7 项：四门功法被动、换修不补血蓝、读档保留、未研习主修无效、火狐受水系伤害/寒滞、残傀受火系伤害并留火印），并扩展内容加载、视图、`smoke.gd`、`ui_smoke.gd` 与 `e2e_play.gd`。当次真实计数、日志和未执行项以 [docs/TEST_REPORT.md](docs/TEST_REPORT.md) 为准；设计对照见 [docs/DESIGN.md](docs/DESIGN.md) 与 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
+
+## 素材与许可
+
+- 现有 `godot/assets/third_party/pixel-srpg-forge/monster/` 来自 Pixel Frog《Pixel Adventure 1/2》，CC0 1.0，已入库并随包附第三方声明；来源对应为二手核实，详见 [docs/ASSETS.md](docs/ASSETS.md)。
+- 本轮 v0.5.0 **未新增第三方素材包**：赤焰妖狐与玄铁残傀的外形、五行徽记、剑虹、灵环、图标与界面均由 GDScript 程序化绘制，延续宣纸墨色/玉铜主题，避免与像素素材风格混杂或引入许可不明资源。上游 PixelSRPG-Forge 的根 MIT 不覆盖其中单包素材；`dungeon/`（Pixel_Poem，禁止再分发）不在当前工作树与发布包中。
+- 如需新增素材，先直接核实原始发布页许可、登记来源与校验和，再入库；版权不明或含商业 IP 的包不复制。
 
 ## 常见问题
 
-- **启动报「启动失败 / 无法加载内容数据」**：`godot/data/` 缺少 TOML 或内容校验失败；运行 `scripts/sync_data.ps1`，并用 `dhx validate --data data` 查看具体错误。
-- **`GameSession` 类未找到 / 扩展未加载**：先执行一次 `--headless --path godot --import`；确认 `godot/extensions/bin/dhx_godot.dll` 存在（`scripts/build_extension.ps1 -Release` 会复制），且 Godot ≥ 4.7。
-- **读档被拒绝「content_digest 不匹配」**：内容定义改过而存档是旧内容写的；当前无迁移，请开新档（或恢复 `data/` 到旧版本）。
-- **窗口内鼠标不移动视角/瞄准不动**：瞄准来自鼠标移动事件；确保窗口有输入焦点（点击窗口内任意处）。
-- **帧率低或画面卡顿**：本机为 gl_compatibility 渲染；若显卡驱动不支持 OpenGL 3.3 会回退失败，请更新驱动或换支持 Vulkan 的机器（未验证）。
+- **启动报「启动失败 / 无法加载内容数据」**：`godot/data/` 缺少 TOML 或校验失败；运行 `scripts/sync_data.ps1`，并用 `dhx validate --data data` 查看具体错误。
+- **`GameSession` 类未找到 / 扩展未加载**：先执行一次 `--headless --path godot --import`；确认 `godot/extensions/bin/dhx_godot.dll` 是当次 `-Release` 构建产物，且 Godot ≥ 4.7。
+- **读档被拒绝「content_digest 不匹配」**：仅原版 0.7.0 内容有迁移路径。其他内容请先备份存档，用写档时的游戏和数据读取。
+- **按 T/X/V 没反应**：确认焦点在游戏窗口且没有面板打开；按 X 时若满血且无异常，会提示「气血充盈，无需回春」且不扣灵力；灵力不足、冷却或收招中也会有提示。
+- **窗口内鼠标瞄准不动**：瞄准来自鼠标移动事件，点击窗口获得焦点后移动鼠标。
 
 ## 已知限制（如实声明）
 
-1. **M1 范围**：不含修炼/突破/寿元、宗门、NPC 自主生态、交易/生产/洞府、天劫/飞升、动态剧情、音效音乐、设置界面（键位重绑/音量/全屏）。见 `docs/DESIGN.md` §2–3。
-2. **平台**：仅 Windows x86_64 实机验证；Linux 构建、Web（Wasm）试玩未验证（设计稿 §11.1 的 Web 探针未做）。
-3. **素材许可（重要）**：`godot/assets/third_party/pixel-srpg-forge/dungeon/` 为 Pixel_Poem《2D Pixel Dungeon Asset Pack》，**禁止再分发/转售**，仅可作本地原型占位；已写入 `.gitignore` 不入库，**公开仓库或发行前必须移除或替换**。`monster/` 为 Pixel Frog《Pixel Adventure》（CC0 1.0，已入库）。详见 `docs/ASSETS.md` 与 ADR-012。当前 UI 以程序化绘制为主，像素贴图仅作原型；代码不依赖 `dungeon/`。
-4. **旧版迁移**：未取得旧 Godot 项目源码与存档，设计稿 §0.2 的 R0–R3 未执行。
-5. **存档迁移**：当前 `save_schema = 2`（新增 `cultivation`、`spirit_stones` 字段），但无旧档升级路径；内容 digest 变化会使旧档不可读（显式拒绝而非静默错读）。v0.1.0 旧档请开新档。
-6. **性能**：未做基准/压测；M1 世界规模小（2 地图、14 敌人）。
-7. **验证口径**：`cargo build --release` 通过不等于 Linux 可用；`dhx simulate` 的脚本玩家与实机 E2E 是两条独立路径，均在本机 Windows 上实测。
+1. **战斗仍是原型深度**：技能组件已从 4 种扩到 6 种（新增 Beam/Heal），尚未实现 Summon/Teleport/Channel；没有装备词条随机、强化、耐久、连招熟练度或完整多阶段新首领。五行连携为 M2 初值，未经大规模平衡模拟。
+2. **功法与生产仍是原型深度**：功法已按主修积累五档熟练度并缩放被动/减免耗蓝，但无技能树、专属主动技、多主修同时生效或大样本平衡；生产仅有石灯渡丹炉/锻炉与5条固定成功率100%的配方，无失败产物、技能/境界加成、批量排队、NPC工坊生产、动态市场或洞府。
+3. **世界范围**　手工地图为石灯渡、雾汀谷、黑风林和 5 间室内。分院目前只开放外门。跨区迁徙、完整宗门经营与战争、坊市、天劫及飞升尚未完成。
+4. **平台**：仅 Windows x86_64 实机验证；Web（Wasm）探针未做；Linux 原生/导出构建状态以 `docs/RELEASE.md` 与 `docs/TEST_REPORT.md` 的当次记录为准，不宣称 Linux 桌面图形已验证。
+5. **存档迁移**：当前 `save_schema = 3`，可读取原版 0.7.0 存档，其他内容摘要不匹配会拒绝加载。旧 Godot 项目 R0–R3 迁移未执行。
+6. **验证口径**：自动战斗、无头集成测试与窗口 E2E 是不同证据层；窗口截图已检查，尚未组织真人试玩。性能基准、cargo audit/deny、Miri 未执行。

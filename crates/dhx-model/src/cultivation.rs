@@ -139,6 +139,10 @@ pub enum AdvanceBlock {
     LifespanExhausted,
     Dead,
     Ascended,
+    /// 尚未修习任何功法。
+    NoTechnique,
+    /// 当前功法品阶不足，无法突破到指定大境界。
+    TechniqueInsufficient(String),
 }
 
 impl AdvanceBlock {
@@ -152,6 +156,8 @@ impl AdvanceBlock {
             AdvanceBlock::LifespanExhausted => "lifespan_exhausted",
             AdvanceBlock::Dead => "dead",
             AdvanceBlock::Ascended => "already_ascended",
+            AdvanceBlock::NoTechnique => "no_technique",
+            AdvanceBlock::TechniqueInsufficient(_) => "technique_insufficient",
         }
     }
 }

@@ -1,0 +1,101 @@
+schema_version = 1
+
+# 功法（心法）：主修功法决定炼化倍率、境界上限与战斗加成。
+# grade: mortal(凡品) / yellow(黄品) / mystic(玄品) / earth(地品) / heaven(天品)
+# max_realm: 此功法可修到的最高境界（可冲关进入的最高大境界）
+[[techniques]]
+id = "tech.yinqi"
+name = "引气诀"
+desc = "凡人引气入体的入门功法，可修至炼气九层；欲筑基，需另寻更高品阶的功法。主修时灵力上限 +20。"
+grade = "mortal"
+required_realm = "mortal"
+max_realm = "qi_refining"
+rate_multiplier_bp = 8000
+[techniques.combat]
+max_mp = 20
+
+[[techniques]]
+id = "tech.changchun"
+name = "长春功"
+desc = "木属性玄品功法，生生不息，可修至筑基圆满。主修时气血上限 +40、木系直接伤害 +10%、回春治疗 +30%。"
+grade = "mystic"
+required_realm = "qi_refining"
+max_realm = "foundation"
+rate_multiplier_bp = 12000
+requires_element = "wood"
+[techniques.combat]
+max_hp = 40
+element_damage_bp = 1000
+heal_bonus_bp = 3000
+
+[[techniques]]
+id = "tech.fentian"
+name = "焚天诀"
+desc = "火属性玄品功法，烈性焚天，可修至筑基圆满。主修时灵力上限 +10、攻击 +2、火系直接伤害 +20%。"
+grade = "mystic"
+required_realm = "qi_refining"
+max_realm = "foundation"
+rate_multiplier_bp = 12000
+requires_element = "fire"
+[techniques.combat]
+max_mp = 10
+attack = 2
+element_damage_bp = 2000
+
+[[techniques]]
+id = "tech.jingang"
+name = "金刚诀"
+desc = "土属性黄品功法，厚土载物，可修至筑基圆满。主修时气血上限 +60、防御 +5、灵盾护盾 +20%。"
+grade = "yellow"
+required_realm = "qi_refining"
+max_realm = "foundation"
+rate_multiplier_bp = 11000
+requires_element = "earth"
+[techniques.combat]
+max_hp = 60
+defense = 5
+shield_bonus_bp = 2000
+
+# 功法熟练度：主修功法在打坐与施放同系神通中积累熟练点。
+# 五档依次为 入门/小成/大成/圆满/化境；被动效果按 passive_bp 缩放，匹配神通灵力消耗按 cost_discount 减少。
+[proficiency]
+thresholds = [0, 60, 180, 420, 840]
+passive_bp = [10000, 11000, 12000, 13000, 15000]
+cost_discount = [0, 1, 2, 3, 4]
+meditation_gain = 1
+cast_gain = 2
+
+[[techniques]]
+id = "tech.jianhe"
+name = "剑河真解"
+desc = "青玄剑宗的剑修心法。炼气可习，能至结丹圆满。以剑意洗脉，主修攻击 +5。"
+grade = "earth"
+required_realm = "qi_refining"
+max_realm = "golden_core"
+rate_multiplier_bp = 13600
+[techniques.combat]
+attack = 5
+
+[[techniques]]
+id = "tech.bailu"
+name = "百露丹经"
+desc = "百草灵谷的丹修心法。炼气可习，能至元婴圆满。主修气血 +80，治疗 +25%。"
+grade = "earth"
+required_realm = "qi_refining"
+max_realm = "nascent_soul"
+rate_multiplier_bp = 12500
+[techniques.combat]
+max_hp = 80
+heal_bonus_bp = 2500
+
+[[techniques]]
+id = "tech.guixu"
+name = "归墟道卷"
+desc = "雾汀谷北岸的散修传承。结丹可习，能至化神圆满。主修灵力 +60，防御 +6。"
+grade = "heaven"
+required_realm = "golden_core"
+max_realm = "soul_formation"
+rate_multiplier_bp = 16000
+[techniques.combat]
+max_mp = 60
+defense = 6

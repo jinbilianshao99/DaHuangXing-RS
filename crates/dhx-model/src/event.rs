@@ -118,6 +118,25 @@ pub enum EventKind {
         entity: u64,
         phase: u8,
     },
+    /// 剑气离手：从 from 沿直线到 to 的瞬发轨迹（表现用，不参与权威判定）。
+    BeamFired {
+        caster: u64,
+        skill: String,
+        from: Pos,
+        to: Pos,
+        width: i32,
+        element: Option<String>,
+    },
+    /// 五行连携：旧灵印被新元素触发。kind = resonance（相生）或 overcome（相克）。
+    ElementReaction {
+        target: u64,
+        previous: String,
+        incoming: String,
+        reaction: String,
+        bonus_damage: i32,
+        mana_restored: i32,
+        interrupted: bool,
+    },
     /// A telegraphed danger zone appeared (rendered as a warning circle).
     Telegraph {
         entity: u64,
@@ -125,6 +144,31 @@ pub enum EventKind {
         pos: Pos,
         radius: i32,
         ticks: u32,
+    },
+    /// 习得功法。
+    TechniqueLearned {
+        technique: String,
+        name: String,
+    },
+    /// 切换当前功法。
+    TechniqueSet {
+        technique: String,
+        name: String,
+    },
+    /// NPC 话题回应。
+    Dialogue {
+        npc: String,
+        name: String,
+        topic: String,
+        text: String,
+    },
+    /// 玩家付款并消耗公仓粮食后发出，取消该村民未结算的自购餐。
+    MealShared {
+        npc: String,
+        name: String,
+        cost: u32,
+        replaced_order: bool,
+        favor: i16,
     },
     /// 修为/境界推进（自动突破小境界或成功冲关）。
     RealmAdvanced {
@@ -138,6 +182,14 @@ pub enum EventKind {
         points_lost: i64,
         lifespan_lost_years: u32,
     },
+    /// 采集入包成功后才记录再生时间。
+    Gathered {
+        site: String,
+        item: String,
+        name: String,
+        quantity: u32,
+        ready_minute: u64,
+    },
     /// 闭关结束（提前中断或正常结束）。
     RetreatFinished {
         days_done: u32,
@@ -147,6 +199,35 @@ pub enum EventKind {
     /// 寿元将尽（剩余年限 <= 1）。
     LifespanWarning {
         remaining_years: u32,
+    },
+    /// 主修功法熟练度提升到新档位（入门→小成→大成→圆满→化境）。
+    TechniqueMasteryUp {
+        technique: String,
+        name: String,
+        rank: u8,
+        label: String,
+    },
+    /// 生产开工：材料与铜钱已托管。
+    CraftStarted {
+        recipe: String,
+        name: String,
+        ready_tick: u64,
+    },
+    /// 生产完成；产物已入包或留在工位待领取。
+    CraftCompleted {
+        recipe: String,
+        name: String,
+        delivered: bool,
+    },
+    /// 待领取成品已入包。
+    CraftClaimed {
+        recipe: String,
+        name: String,
+    },
+    /// 生产取消并返还托管物。
+    CraftCancelled {
+        recipe: String,
+        name: String,
     },
     Toast {
         text: String,

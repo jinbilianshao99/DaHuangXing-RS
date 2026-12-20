@@ -3,43 +3,65 @@ schema_version = 1
 [[maps]]
 id = "map.shidengdu"
 name = "石灯渡"
-desc = "凡间村落，灵脉衰微却民风淳朴。村口悬赏板常贴有除妖榜文。"
-width = 40
-height = 30
+desc = "凡人界东隅小村，临黑风林而居。屋舍可入，村民各有生计。"
+width = 72
+height = 52
 tile_size_px = 32
 tiles = [
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "T................................~~~...T",
-  "T................................~~~...T",
-  "T................................~~~...T",
-  "T.....#####......................~~~...T",
-  "T..T..#___#.............#####.T..~~~.T.T",
-  "T.....#___#.T...........#___#....~~~...T",
-  "T.....##:##.............#___#....~~~...T",
-  "T.......:...............##:##....~~~...T",
-  "T.......:.....T...........:..T...~~~...T",
-  "T...T...:.................:....T.~~~...T",
-  "T.......:...~~.:::::::::..:......~~~...T",
-  "T.......:...~~.:::::::::..:......~~~...T",
-  "T.......:......:::::::::..:......~~~...T",
-  "T::::::::::::::::::::::::::::::::===:::T",
-  "T::::::::::::::::::::::::::::::::===:::T",
-  "T.......:......:::::::::..:......~~~...T",
-  "T.......:......:::::::::..:......~~~...T",
-  "T.......:.................:......~~~...T",
-  "T.......:.................:......~~~...T",
-  "T.....##:##.............##:##....~~~...T",
-  "T.....#___#.............#___#....~~~...T",
-  "T.....#___#..T..........#___#....~~~...T",
-  "T.....#####.............#####....~~~...T",
-  "T.............T...............T..~~~...T",
-  "T..T.............................~~~...T",
-  "T...........T................T...~~~T..T",
-  "T................................~~~...T",
-  "T.T...........................T..~~~.T.T",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "T.............................................................~~~......T",
+  "T.............................................................~~~......T",
+  "T.............................................................~~~......T",
+  "T.......................T...........::........................~~~......T",
+  "T...................................::........................~~~......T",
+  "T...T........ooooooooo.....oooooooo.::...................T....~~~......T",
+  "T............ooooooooo.....oooooooo.::........................~~~......T",
+  "T............ooooooooo.....oooooooo.::..T...ooooooooo.........~~~......T",
+  "T.......T....#########.....########.::......ooooooooo.........~~~......T",
+  "T............#########.....########.::......ooooooooo.......T.~~~......T",
+  "T............#########.....#V####V#.::......#########.........~~~......T",
+  "T............#V#####V#........::::::::...T..#########.........~~~......T",
+  "T................:::::::::::::::::::::......#########.........~~~......T",
+  "T.......................ff..........::......#V#####V#.....T...~~~......T",
+  "T.........................T.........:::::::::::::.............~~~......T",
+  "T..nnnnnnnnnn.......................::..................T.....~~~......T",
+  "T..n........n.......................::........................~~~......T",
+  "T..n.hhhhhh.n.....ff................::.................ff.....~~~......T",
+  "T..n.hhhhhh.n.....f.................::.................f......~~~......T",
+  "T..:.hhhhhh.:.........ff..ff........::...s...s..T...........f.~~~......T",
+  "T..n.hhhhhh.n.................ssssss::sssss...................~~~......T",
+  "T..n.hhhhhh.n.................ssssss::sssss.W..........T......~~~......T",
+  "T..n........n.................ssssss::sssss...................~~~......T",
+  "T..nnnnnnnnnn.................ssssss::sssss...................~~~......T",
+  "T:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::===:::::.T",
+  "T:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::===:::::.T",
+  "T.............................ssssss::sssss...................~~~......T",
+  "T....T...................T....ssssss::sssss...................~~~......T",
+  "T.............................ssssss::sssss...................~~~......T",
+  "T.......ff..............T.....ssssss::sssss...............ff..~~~......T",
+  "T...................................::....s.s...............f.~~~......T",
+  "T...................................::........................~~~......T",
+  "T.........T..............ff.........::........................~~~......T",
+  "T............ooooooooo..............::........ooooooooo.~~....~~~......T",
+  "T............ooooooooo..............::........ooooooooo.~~~...~~~......T",
+  "T...T........ooooooooo..............::........ooooooooo.....T.~~~......T",
+  "T............#########..............::........ooooooooo.......~~~......T",
+  "T............#########..............::........#########.......~~~......T",
+  "T............#########..............::........#########.......~~~......T",
+  "T............#V#####V#..............::........#########.......~~~......T",
+  "T................:::::::::::::::::::::........#V#####V#.......~~~......T",
+  "T...................................:::::::::::::::...........~~~......T",
+  "T...................................::........................~~~......T",
+  "T........................ff.........::......ff................~~~......T",
+  "T...................................::........................~~~......T",
+  "T.....T.....................T.......::.........T..........T...~~~......T",
+  "T...................T...............::........................~~~......T",
+  "T...........................................T.................~~~......T",
+  "T.............................................................~~~......T",
+  "T.............................................................~~~......T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
 ]
-spawn = [20, 15]
+spawn = [36, 26]
 [maps.legend]
 "." = "grass"
 "," = "dark_grass"
@@ -50,99 +72,280 @@ spawn = [20, 15]
 "#" = "wall"
 "_" = "floor"
 "=" = "bridge"
-[[maps.npcs]]
-id = "npc.cen_po"
-name = "岑婆婆"
-pos = [17, 13]
+"f" = "flower"
+"s" = "stone_floor"
+"w" = "wood_floor"
+"u" = "rug"
+"o" = "roof"
+"n" = "fence"
+"W" = "well"
+"B" = "bed"
+"A" = "table"
+"C" = "chair"
+"K" = "cabinet"
+"S" = "bookshelf"
+"O" = "stove"
+"b" = "barrel"
+"x" = "crate"
+"p" = "pot"
+"V" = "window"
+"H" = "counter"
+"h" = "herbs"
 [[maps.npcs]]
 id = "npc.village_head"
 name = "村长·石伯"
-pos = [23, 13]
+pos = [38, 23]
+greeting = "石伯拄着榆木拐杖，浑浊的眼睛望向你：“后生，可是想求仙问道？”"
+[[maps.npcs.routine]]
+pos = [38, 23]
+activity = "在村口抽旱烟"
+duration_secs = 22
+[[maps.npcs.routine]]
+pos = [32, 27]
+activity = "沿街巡视"
+duration_secs = 16
+[[maps.npcs.routine]]
+pos = [37, 32]
+activity = "在井边歇脚"
+duration_secs = 14
+[[maps.npcs.topics]]
+id = "yinqi"
+label = "请教引气入体之法"
+text = "“凡人若无灵根，终生不得其门。你既有灵根，便从《引气诀》入门吧。按 I 研习，去北面牌楼后的雾汀谷采灵草，再按 C 闭关炼化。”"
+once = true
+give_item = "item.manual_yinqi"
+give_qty = 1
+[[maps.npcs.topics]]
+id = "rumor"
+label = "打听黑风林的传闻"
+text = "“黑风林深处那头狼王成了气候，夜里常来村口嚎叫。悬赏榜上那三十功德，正是为除它而设。”"
+[[maps.npcs.topics]]
+id = "advice"
+label = "问问修炼的门道"
+text = "“坐上一年也只能调息。先学引气诀，拿灵草或回气丹闭关。炼气九层后，另寻能筑基的心法，再备一枚下品灵石稳住经脉。”"
+[[maps.npcs]]
+id = "npc.cen_po"
+name = "岑婆婆"
+pos = [32, 24]
+greeting = "岑婆婆坐在檐下搓着草绳：“小娃儿，又来听婆婆唠叨啦？”"
+[[maps.npcs.routine]]
+pos = [32, 24]
+activity = "在门口晒草药"
+duration_secs = 20
+[[maps.npcs.routine]]
+pos = [25, 27]
+activity = "去邻家串门"
+duration_secs = 16
+[[maps.npcs.topics]]
+id = "exchange"
+label = "用三株灵草换《焚天诀》"
+text = "“灵草三株，换你一卷《焚天诀》。此书性烈，需火灵根者方可修习。”"
+once = true
+require_item = "item.spirit_herb"
+require_qty = 3
+give_item = "item.manual_fentian"
+give_qty = 1
+[[maps.npcs.topics]]
+id = "gm"
+label = "问问凡人如何修仙"
+text = "“这大荒之上，有灵根则可修。先学法、再引气、再筑基、结丹……一步一坎，寿元也随境界而长。若寿元耗尽，便是坐化。”"
 [[maps.npcs]]
 id = "npc.blacksmith"
 name = "铁匠·老秦"
-pos = [9, 19]
+pos = [49, 17]
+greeting = "老秦抡着铁锤，火星四溅：“要打什么？哦，练家子？先打完这炉再说。”"
+[[maps.npcs.routine]]
+pos = [49, 17]
+activity = "在铁匠铺前锻打"
+duration_secs = 22
+[[maps.npcs.routine]]
+pos = [41, 27]
+activity = "去市集买炭"
+duration_secs = 14
+[[maps.npcs.topics]]
+id = "jingang"
+label = "请教炼体硬功"
+text = "“这是我年轻时得的《金刚诀》，专适合土行之体。拿去修吧，别浪费。”"
+once = true
+give_item = "item.manual_jingang"
+give_qty = 1
+[[maps.npcs.topics]]
+id = "forge"
+label = "闲聊打铁"
+text = "“黑风林里的狼皮厚实，可制皮甲；等你打到了，尽管拿来。”"
 [[maps.npcs]]
 id = "npc.herbalist"
 name = "药童·阿芷"
-pos = [25, 19]
+pos = [22, 41]
+greeting = "阿芷蹲在药圃里，抬头一笑：“北出村门去雾汀谷。北岸两派都收徒，带上灵草可换功。”"
+[[maps.npcs.routine]]
+pos = [22, 41]
+activity = "在药圃采药"
+duration_secs = 20
+[[maps.npcs.routine]]
+pos = [36, 37]
+activity = "沿街送药"
+duration_secs = 14
+[[maps.npcs.topics]]
+id = "potion"
+label = "讨要一贴金创药"
+text = "“呐，最后一贴金创药，省着用。”"
+once = true
+give_item = "item.potion_heal"
+give_qty = 1
+[[maps.npcs.topics]]
+id = "herb"
+label = "问问灵草的用处"
+text = "“北边雾汀谷有几丛露叶草，采了别拔根。两株草加十铜在药铺炼一枚回气丹，闭关抵得上三株生草。”"
 [[maps.npcs]]
 id = "npc.peddler"
 name = "货郎·周"
-pos = [18, 16]
+pos = [41, 27]
+greeting = "货郎摇着拨浪鼓：“客官，看点什么？”"
+[[maps.npcs.routine]]
+pos = [41, 27]
+activity = "在集市叫卖"
+duration_secs = 20
+[[maps.npcs.routine]]
+pos = [34, 30]
+activity = "去客栈送杂货"
+duration_secs = 12
+[[maps.npcs.topics]]
+id = "market"
+label = "问问集市行情"
+text = "“狼皮、灵草都是有价的物件。等坊市开了，就能拿去做买卖。”"
 [[maps.npcs]]
 id = "npc.child"
 name = "孩童·小满"
-pos = [22, 16]
+pos = [39, 29]
+greeting = "小满跑过你身边：“大侠大侠，你要去打大灰狼吗？”"
+[[maps.npcs.routine]]
+pos = [39, 29]
+activity = "在广场追逐嬉戏"
+duration_secs = 10
+[[maps.npcs.routine]]
+pos = [33, 22]
+activity = "绕着石灯跑"
+duration_secs = 10
+[[maps.npcs.routine]]
+pos = [46, 27]
+activity = "去看石桥"
+duration_secs = 10
+[[maps.npcs.topics]]
+id = "chatter"
+label = "听小满说村里的事"
+text = "“岑婆婆家就在北边，村长家在西北边！每户人家的门都能推开进去哦！”"
+[[maps.npcs]]
+id = "npc.woodcutter"
+name = "樵夫·陈"
+pos = [8, 26]
+greeting = "樵夫把一捆柴靠在树边，抹了把汗：“歇口气。”"
+[[maps.npcs.routine]]
+pos = [8, 26]
+activity = "在山脚劈柴"
+duration_secs = 20
+[[maps.npcs.routine]]
+pos = [30, 26]
+activity = "挑柴去集市"
+duration_secs = 14
+[[maps.npcs.topics]]
+id = "forest"
+label = "问问黑风林的路"
+text = "“过了东边石桥便是黑风林。林子深处有狼王，也有灵脉；中段北侧有赤焰妖狐，南侧乱石间有玄铁残傀，寻常人可别招惹。”"
+[[maps.interactables]]
+id = "portal.shidengdu.wuting"
+kind = "portal"
+label = "北行 · 雾汀谷采药"
+pos = [36, 17]
+target_map = "map.wuting"
+target_pos = [18, 24]
+[[maps.interactables]]
+id = "gather.village"
+kind = "gather"
+label = "药圃灵草"
+pos = [8, 20]
+harvest = { item = "item.spirit_herb", qty = 2, regrow_minutes = 360 }
 [[maps.interactables]]
 id = "board.shidengdu.bounty"
 kind = "bounty_board"
 label = "悬赏板"
-pos = [21, 12]
+pos = [40, 22]
 text = "石灯渡悬赏板，墨迹未干的榜文在风里轻响。"
+[[maps.interactables]]
+id = "sign.shidengdu"
+kind = "sign"
+label = "石灯渡·村口石碑"
+pos = [38, 21]
+text = "石碑上刻着：“北上雾汀谷采药，东渡黑风林除妖，西南药铺可开炉炼丹。”"
+[[maps.interactables]]
+id = "door.village_head"
+kind = "door"
+label = "村长家"
+pos = [17, 13]
+target_map = "map.interior.head"
+target_pos = [8, 8]
+text = "推门进入村长家。"
+[[maps.interactables]]
+id = "door.cen_po"
+kind = "door"
+label = "岑婆婆家"
+pos = [30, 12]
+target_map = "map.interior.cenpo"
+target_pos = [6, 8]
+text = "推门进入岑婆婆家。"
+[[maps.interactables]]
+id = "door.forge"
+kind = "door"
+label = "铁匠铺"
+pos = [48, 15]
+target_map = "map.interior.forge"
+target_pos = [8, 8]
+text = "推门进入铁匠铺。"
+[[maps.interactables]]
+id = "door.herb"
+kind = "door"
+label = "药铺"
+pos = [17, 41]
+target_map = "map.interior.herb"
+target_pos = [8, 8]
+text = "推门进入药铺。"
+[[maps.interactables]]
+id = "door.inn"
+kind = "door"
+label = "石灯客栈"
+pos = [50, 42]
+target_map = "map.interior.inn"
+target_pos = [10, 10]
+text = "推门进入石灯客栈。"
 [[maps.interactables]]
 id = "portal.shidengdu.heifenglin"
 kind = "portal"
 label = "通往黑风林"
-pos = [37, 14]
+pos = [68, 25]
 target_map = "map.heifenglin"
-target_pos = [3, 20]
+target_pos = [3, 30]
 text = "渡过石桥，便是黑风林。"
 
 [[maps]]
-id = "map.heifenglin"
-name = "黑风林"
-desc = "妖兽盘踞的密林，越往深处妖气越重。黑风狼王盘踞在林东空地。"
-width = 56
-height = 44
+id = "map.interior.head"
+name = "村长家"
+desc = "石伯的家，桌上摊着村中账册。"
+width = 16
+height = 10
 tile_size_px = 32
 tiles = [
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,T",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,T",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,R,,,,,T",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,R,,,,,,,,T",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,T",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTT,,R,,,,,,,,,TTT,,,,,,,,R,,,T",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,,,,,,,,,,,,T",
-  "TTTTTTTTTTTTTTTT,,,,,,,,,,TT,,,,,R,,,,,,,,,,,,,,,,,,,,,T",
-  "TTTTTTTTTTTTTTTT,,,,,,,,,,TT,,,,,,,,,,,,,,,,,,,,,,,,,,,T",
-  "TTTTTTTTTTTTTTTT,,,,R,,,,,TT,,,,,,,,,,,,,,,,,,,,,,,,,,,T",
-  "T,,,,,,TTTTTTTTT,,,,,,,,,,TT,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
-  "T,,,,,,TTTTTTTTT,,,,,,,,,,TT,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
-  "T,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
-  "T,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
-  "T,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
-  "T,,,R,,TTTTTTTTT,,,,,,,,,,TT,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
-  "T,,,,,,TTTTTTTTT,,,,,,,,,,TT,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
-  "TTTTTTTTTTTTTTTT,,,,,,,,,,TT,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
-  "TTTTTTTTTTTTTTTT,,,,,,,R,,TT,,,,,,,,R,,,TTT,,,,,,,,,,,,T",
-  "TTTTTTTTTTTTTTTT,,,,,,,,,,TT,,,,,,,,,,,,TTT,,,,,,,,,R,,T",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,TTT,,,,,,,,,,,,T",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,R,TTT,,,,,,,,,,,,T",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,TTT,,R,,,,,,,,,T",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,R,,,,,,,T",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,T",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,T",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "################",
+  "#wBBwKKwSSSwOOw#",
+  "#wwBwwwwwwwwOOw#",
+  "#wwwwwwwwwwwwww#",
+  "#wwwwwwwwwwwwwp#",
+  "#wwuuwAAwwwwwww#",
+  "#wwwwwAAwwCwwww#",
+  "#wwwwwuuwwCwpww#",
+  "#wwwwwuuwwwwwww#",
+  "################",
 ]
-spawn = [3, 20]
+spawn = [8, 8]
 [maps.legend]
 "." = "grass"
 "," = "dark_grass"
@@ -153,71 +356,635 @@ spawn = [3, 20]
 "#" = "wall"
 "_" = "floor"
 "=" = "bridge"
+"f" = "flower"
+"s" = "stone_floor"
+"w" = "wood_floor"
+"u" = "rug"
+"o" = "roof"
+"n" = "fence"
+"W" = "well"
+"B" = "bed"
+"A" = "table"
+"C" = "chair"
+"K" = "cabinet"
+"S" = "bookshelf"
+"O" = "stove"
+"b" = "barrel"
+"x" = "crate"
+"p" = "pot"
+"V" = "window"
+"H" = "counter"
+"h" = "herbs"
+[[maps.interactables]]
+id = "door.head.exit"
+kind = "door"
+label = "出门"
+pos = [8, 8]
+target_map = "map.shidengdu"
+target_pos = [17, 14]
+text = "推门回到石灯渡。"
+[[maps.interactables]]
+id = "shelf.head.books"
+kind = "sign"
+label = "书架"
+pos = [5, 2]
+text = "书架上摆着《石灯渡村志》《农桑辑要》与几卷泛黄的手抄本。"
+
+[[maps]]
+id = "map.interior.cenpo"
+name = "岑婆婆家"
+desc = "草药味弥漫的小屋，窗台上晒着药材。"
+width = 14
+height = 10
+tile_size_px = 32
+tiles = [
+  "##############",
+  "#wBBwSSSwKwOw#",
+  "#wBBwwwwwKwOw#",
+  "#wwwwwwwwwwww#",
+  "#wwwwwwwwwwww#",
+  "#wwAAwwwwwpww#",
+  "#wwAACwwhhwww#",
+  "#wpwwCwwwwwww#",
+  "#wwwwwwwwwwww#",
+  "##############",
+]
+spawn = [6, 8]
+[maps.legend]
+"." = "grass"
+"," = "dark_grass"
+":" = "path"
+"~" = "water"
+"T" = "tree"
+"R" = "rock"
+"#" = "wall"
+"_" = "floor"
+"=" = "bridge"
+"f" = "flower"
+"s" = "stone_floor"
+"w" = "wood_floor"
+"u" = "rug"
+"o" = "roof"
+"n" = "fence"
+"W" = "well"
+"B" = "bed"
+"A" = "table"
+"C" = "chair"
+"K" = "cabinet"
+"S" = "bookshelf"
+"O" = "stove"
+"b" = "barrel"
+"x" = "crate"
+"p" = "pot"
+"V" = "window"
+"H" = "counter"
+"h" = "herbs"
+[[maps.interactables]]
+id = "door.cenpo.exit"
+kind = "door"
+label = "出门"
+pos = [6, 8]
+target_map = "map.shidengdu"
+target_pos = [30, 13]
+text = "推门回到石灯渡。"
+[[maps.interactables]]
+id = "herb.cenpo.table"
+kind = "sign"
+label = "药篓"
+pos = [8, 6]
+text = "药篓里晒着半干的灵草与几味叫不出名字的草药。"
+
+[[maps]]
+id = "map.interior.forge"
+name = "铁匠铺"
+desc = "炉火通红的铁匠铺，墙上挂满农具与兵器。"
+width = 16
+height = 10
+tile_size_px = 32
+tiles = [
+  "################",
+  "#wOOwOwwwwwKKbb#",
+  "#wOOwOwwwwwKKww#",
+  "#wwwwOwwwwwwwww#",
+  "#wwwwwwwwwwwwbw#",
+  "#wAAwCwwwwwwwbw#",
+  "#wAAwCwwwwxxwww#",
+  "#wwwwwwwwwwwwww#",
+  "#wxwwwwwwwwwwpw#",
+  "################",
+]
+spawn = [8, 8]
+[maps.legend]
+"." = "grass"
+"," = "dark_grass"
+":" = "path"
+"~" = "water"
+"T" = "tree"
+"R" = "rock"
+"#" = "wall"
+"_" = "floor"
+"=" = "bridge"
+"f" = "flower"
+"s" = "stone_floor"
+"w" = "wood_floor"
+"u" = "rug"
+"o" = "roof"
+"n" = "fence"
+"W" = "well"
+"B" = "bed"
+"A" = "table"
+"C" = "chair"
+"K" = "cabinet"
+"S" = "bookshelf"
+"O" = "stove"
+"b" = "barrel"
+"x" = "crate"
+"p" = "pot"
+"V" = "window"
+"H" = "counter"
+"h" = "herbs"
+[[maps.interactables]]
+id = "door.forge.exit"
+kind = "door"
+label = "出门"
+pos = [8, 8]
+target_map = "map.shidengdu"
+target_pos = [48, 16]
+text = "推门回到石灯渡。"
+[[maps.interactables]]
+id = "anvil.forge"
+kind = "forge"
+label = "锻炉"
+pos = [9, 7]
+text = "炉火正旺。可在此炼制赤羽法衣与傀心玄甲；开工后材料与铜钱由炉台托管。"
+
+[[maps]]
+id = "map.interior.herb"
+name = "药铺"
+desc = "药柜林立，抽屉里分门别类码着药材。"
+width = 16
+height = 10
+tile_size_px = 32
+tiles = [
+  "################",
+  "#wSSSwKKwOwhhww#",
+  "#wwwwwwwwOwhhww#",
+  "#wwwwwwwwwwwwww#",
+  "#wwwwwwwwwwwwwp#",
+  "#wAAwwwuuwwwwww#",
+  "#wAACwwwwwwwhhw#",
+  "#wwwCwwwwwwwhhw#",
+  "#wpwwwwwwwwwwww#",
+  "################",
+]
+spawn = [8, 8]
+[maps.legend]
+"." = "grass"
+"," = "dark_grass"
+":" = "path"
+"~" = "water"
+"T" = "tree"
+"R" = "rock"
+"#" = "wall"
+"_" = "floor"
+"=" = "bridge"
+"f" = "flower"
+"s" = "stone_floor"
+"w" = "wood_floor"
+"u" = "rug"
+"o" = "roof"
+"n" = "fence"
+"W" = "well"
+"B" = "bed"
+"A" = "table"
+"C" = "chair"
+"K" = "cabinet"
+"S" = "bookshelf"
+"O" = "stove"
+"b" = "barrel"
+"x" = "crate"
+"p" = "pot"
+"V" = "window"
+"H" = "counter"
+"h" = "herbs"
+[[maps.interactables]]
+id = "door.herb.exit"
+kind = "door"
+label = "出门"
+pos = [8, 8]
+target_map = "map.shidengdu"
+target_pos = [17, 42]
+text = "推门回到石灯渡。"
+[[maps.interactables]]
+id = "cabinet.herb"
+kind = "alchemy_furnace"
+label = "丹炉"
+pos = [6, 2]
+text = "药柜旁立着一座青铜丹炉。可炼制金创药、回气丹与赤羽回元丹；开工后材料与铜钱由丹炉托管。"
+
+[[maps]]
+id = "map.interior.inn"
+name = "石灯客栈"
+desc = "村中唯一的客栈，南来北往的散修在此歇脚。"
+width = 20
+height = 12
+tile_size_px = 32
+tiles = [
+  "####################",
+  "#wSSwHwwwwwwbbwwOOK#",
+  "#wwwwHHHHHHHbbwwOOK#",
+  "#wwwwwwwwwwwwwwwwww#",
+  "#wwwwwwuuwwwwwwwwww#",
+  "#wwwwwwwwwwwwwwwwww#",
+  "#wwCAACwwwwwwCAACww#",
+  "#wwCAACwwwwwwCAACww#",
+  "#wwwwwwwwuuwwwwwwww#",
+  "#wpwwwwwwwwwwwwwwxw#",
+  "#wwwwwwwwwwwwwwwwww#",
+  "####################",
+]
+spawn = [10, 10]
+[maps.legend]
+"." = "grass"
+"," = "dark_grass"
+":" = "path"
+"~" = "water"
+"T" = "tree"
+"R" = "rock"
+"#" = "wall"
+"_" = "floor"
+"=" = "bridge"
+"f" = "flower"
+"s" = "stone_floor"
+"w" = "wood_floor"
+"u" = "rug"
+"o" = "roof"
+"n" = "fence"
+"W" = "well"
+"B" = "bed"
+"A" = "table"
+"C" = "chair"
+"K" = "cabinet"
+"S" = "bookshelf"
+"O" = "stove"
+"b" = "barrel"
+"x" = "crate"
+"p" = "pot"
+"V" = "window"
+"H" = "counter"
+"h" = "herbs"
+[[maps.npcs]]
+id = "npc.innkeeper"
+name = "掌柜·柳三娘"
+pos = [8, 4]
+greeting = "柳三娘拨着算盘：“住店还是打尖？这镇上过往的散修，多半都在我这儿落脚。”"
+[[maps.npcs.routine]]
+pos = [8, 4]
+activity = "在柜台后拨算盘"
+duration_secs = 24
+[[maps.npcs.routine]]
+pos = [6, 5]
+activity = "招呼客人"
+duration_secs = 12
+[[maps.npcs.routine]]
+pos = [15, 5]
+activity = "清点货架"
+duration_secs = 12
+[[maps.npcs.topics]]
+id = "pil"
+label = "讨一丸回气丹"
+text = "“看你是生面孔，这丸回气丹算我请的。闯黑风林，灵力要紧。”"
+once = true
+give_item = "item.potion_mana"
+give_qty = 1
+[[maps.npcs.topics]]
+id = "rumor"
+label = "打听往来的散修"
+text = "“前些日子有散修路过，说黑风林深处有古灵脉，灵气浓得化不开——可惜狼王盘踞着。”"
+[[maps.interactables]]
+id = "door.inn.exit"
+kind = "door"
+label = "出门"
+pos = [10, 10]
+target_map = "map.shidengdu"
+target_pos = [50, 43]
+text = "推门回到石灯渡。"
+[[maps.interactables]]
+id = "counter.inn"
+kind = "sign"
+label = "柜台"
+pos = [8, 3]
+text = "柜台后挂着客栈的菜牌与住店价目。"
+
+[[maps]]
+id = "map.heifenglin"
+name = "黑风林"
+desc = "妖兽盘踞的密林，越往深处妖气越重。深处有古灵脉，狼王盘踞在林东空地。"
+width = 84
+height = 60
+tile_size_px = 32
+tiles = [
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,,,TTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,,,TTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,ff,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,R,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,TTTT,,,,,,,,,,,,,,R,,,TTTTTT,,,,,,,R,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,TTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTT,,,,ff,,,,,,,,,TTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTT,,,,,,,,R,,,,,,TTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,ff,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,TTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "T,,,,,,,TTTTTTTTTTTTTT,,,,,,,,,,,,,,,TTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "T,,,,,,,TTTTTTTTTTTTTT,,,,,,,,,,,,,,,TTTT,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,T",
+  "T,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,T",
+  "T,,,,,,,,,,,f,,,,,,,,,,,,,,,,,,,,f,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,T",
+  "T,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,T",
+  "T,,,,,,,TTTTTTTTTTTTTT,,,,,,,,,,,,,,,TTTT,,,,,,,,,,,,,,,f,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "T,,,,,,,TTTTTTTTTTTTTT,,,,,,,,,,,,,,,TTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,TTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,TTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTT,,,R,,,,,,,,,,,TTTT,,,R,,,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,TTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,R,,TTTT,,,,,,,,,,,R,,,,,,TTTTTT,,,,,,,,,,,,,,R,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,TTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,TTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,,,,,f,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,R,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT,,,,,,,,,,,,,,,,,,TTTTTT,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+]
+spawn = [3, 30]
+[maps.legend]
+"." = "grass"
+"," = "dark_grass"
+":" = "path"
+"~" = "water"
+"T" = "tree"
+"R" = "rock"
+"#" = "wall"
+"_" = "floor"
+"=" = "bridge"
+"f" = "flower"
+"s" = "stone_floor"
+"w" = "wood_floor"
+"u" = "rug"
+"o" = "roof"
+"n" = "fence"
+"W" = "well"
+"B" = "bed"
+"A" = "table"
+"C" = "chair"
+"K" = "cabinet"
+"S" = "bookshelf"
+"O" = "stove"
+"b" = "barrel"
+"x" = "crate"
+"p" = "pot"
+"V" = "window"
+"H" = "counter"
+"h" = "herbs"
+[[maps.interactables]]
+id = "gather.vein"
+kind = "gather"
+label = "古脉灵晶"
+pos = [50, 27]
+harvest = { item = "item.spirit_stone", qty = 3, regrow_minutes = 1440 }
 [[maps.interactables]]
 id = "portal.heifenglin.shidengdu"
 kind = "portal"
 label = "返回石灯渡"
-pos = [2, 20]
+pos = [2, 30]
 target_map = "map.shidengdu"
-target_pos = [36, 14]
+target_pos = [68, 26]
 text = "沿来路返回石灯渡。"
 [[maps.enemies]]
 id = 1001
 enemy = "enemy.wolf"
-pos = [19, 18]
+pos = [12, 30]
 [[maps.enemies]]
 id = 1002
 enemy = "enemy.wolf"
-pos = [22, 21]
+pos = [18, 29]
 [[maps.enemies]]
 id = 1003
 enemy = "enemy.wolf"
-pos = [20, 24]
+pos = [24, 31]
 [[maps.enemies]]
 id = 1004
-enemy = "enemy.wolf"
-pos = [17, 16]
+enemy = "enemy.vine"
+pos = [28, 26]
 [[maps.enemies]]
 id = 1005
 enemy = "enemy.wolf"
-pos = [24, 16]
+pos = [31, 34]
 [[maps.enemies]]
 id = 1006
-enemy = "enemy.wolf"
-pos = [23, 24]
+enemy = "enemy.shade"
+pos = [35, 30]
 [[maps.enemies]]
 id = 1007
 enemy = "enemy.wolf"
-pos = [46, 14]
+pos = [42, 30]
 [[maps.enemies]]
 id = 1008
+enemy = "enemy.vine"
+pos = [46, 24]
+[[maps.enemies]]
+id = 1009
 enemy = "enemy.wolf"
-pos = [45, 22]
+pos = [50, 34]
 [[maps.enemies]]
-id = 1101
-enemy = "enemy.vine"
-pos = [31, 14]
-[[maps.enemies]]
-id = 1102
-enemy = "enemy.vine"
-pos = [34, 23]
-[[maps.enemies]]
-id = 1103
-enemy = "enemy.vine"
-pos = [37, 17]
-[[maps.enemies]]
-id = 1201
+id = 1010
 enemy = "enemy.shade"
-pos = [16, 25]
+pos = [54, 30]
 [[maps.enemies]]
-id = 1202
-enemy = "enemy.shade"
-pos = [29, 27]
+id = 1011
+enemy = "enemy.wolf"
+pos = [62, 30]
 [[maps.enemies]]
-id = 1203
+id = 1012
+enemy = "enemy.vine"
+pos = [68, 34]
+[[maps.enemies]]
+id = 1013
+enemy = "enemy.wolf"
+pos = [72, 26]
+[[maps.enemies]]
+id = 1014
 enemy = "enemy.shade"
-pos = [41, 14]
+pos = [74, 36]
+[[maps.enemies]]
+id = 1015
+enemy = "enemy.ember_fox"
+pos = [52, 18]
+[[maps.enemies]]
+id = 1016
+enemy = "enemy.iron_golem"
+pos = [46, 41]
 [[maps.enemies]]
 id = 2001
 enemy = "enemy.boss.wolf_king"
-pos = [48, 18]
+pos = [76, 31]
+
+[[maps]]
+id = "map.wuting"
+name = "雾汀谷"
+desc = "溪南采药，东滩取石，过桥寻访散修遗迹。"
+width = 40
+height = 30
+tile_size_px = 32
+tiles = [
+  "RTTRTRTTRTRTRTTRTRTTTTRTRTTRTRTRTTRTRTTR",
+  "TRTTRTRTRTRTTTTRTRTRTRTTTTRTRTRTRTTRTRTR",
+  "RTf.f.f......,.,.,::.,.T.R.T.R.f.f.f.fTT",
+  "TR.R.#####.,.,.,..::..f.f.f.#####.R.T.RT",
+  "RT,.,#####.T.,....::,.R.,..f#####,.,..RT",
+  "TR..f#####.R.,..f.::,..f.R..#####~.f.TTT",
+  "RT.R.::f::.f.R..f.f:.,.,f.T.:::::~~~~.TR",
+  "TTR..:::::,..T..,.::.,f.,..R:::::~~~~~RR",
+  "TR..f:::::T..R..,.s:..,..,f.:::::~~~~~RT",
+  "TT,f..R.==f..T..sssss..R..,==~~~~~~~~~TT",
+  "TR~~~R..==~~~~~sssssss~~~f.==~~~~~~~~~TT",
+  "RT~~~~~~==~~~~~sssssss~~~~~==~~~~~~~~~TR",
+  "TT~~~~~~==~~~~sssssssss~~~~==~~~~~~~~~RR",
+  "RT~~~~~~==~~~~~sssssss~~~~~==~~~~~~~~~RT",
+  "TT~~~~~~==~~~~~sssssss~~~~~==~~~~~~~~~TT",
+  "RRf..~~~==RTf..~sssss,ff.~~==~,TR~.~~~TT",
+  "TT....,,==Rff.....s:..,,TTf==........,RR",
+  "RRRTRTRffff.......::......f..,,,,RTRTRRR",
+  "TT................::.............f....TT",
+  "TT.........hhh...hhhff,hhh,,,,,.......TT",
+  "TRf,,,:::::::::::::::::::::::f::::,,,,TT",
+  "TT...ff,,,......f,::......f,,,......ffRR",
+  "RR,.....f,,....f,,::...f,,....ff,,....TR",
+  "TT.fR....ff,...f,,::.fTf....R,....fR..TT",
+  "RR...R,...f,...f,.::f,...fR,...T,...R,TT",
+  "TTT,..f,...R...f,.::,...R,..fR...T,..fRT",
+  "RT.f,..f,..f,..,,.::...R...T..fR..f,..RR",
+  "TR,..R..R..f,..,..::..R..f,..T..f,..R.TR",
+  "RTRRTTRTTRTTRTTRTTRTTRTTRTTRTTRRTRRTTRTT",
+  "TRTTRTRTTRTTRTTRTTRTRRTRTTRTTRTTRTTRTRTT",
+]
+spawn = [18, 24]
+[maps.legend]
+"." = "grass"
+"," = "dark_grass"
+":" = "path"
+"~" = "water"
+"T" = "tree"
+"R" = "rock"
+"#" = "wall"
+"_" = "floor"
+"=" = "bridge"
+"f" = "flower"
+"s" = "stone_floor"
+"w" = "wood_floor"
+"u" = "rug"
+"o" = "roof"
+"n" = "fence"
+"W" = "well"
+"B" = "bed"
+"A" = "table"
+"C" = "chair"
+"K" = "cabinet"
+"S" = "bookshelf"
+"O" = "stove"
+"b" = "barrel"
+"x" = "crate"
+"p" = "pot"
+"V" = "window"
+"H" = "counter"
+"h" = "herbs"
+[[maps.interactables]]
+id = "sect.jianhe"
+kind = "sign"
+label = "青玄剑宗 · 陆停云"
+pos = [8, 7]
+text = "石阶上立着一名负剑青年。"
+[[maps.interactables]]
+id = "sect.bailu"
+kind = "sign"
+label = "百草灵谷 · 沈青萝"
+pos = [30, 7]
+text = "药香里传来翻动书页的声音。"
+[[maps.interactables]]
+id = "portal.wuting.home"
+kind = "portal"
+label = "返回石灯渡"
+pos = [18, 25]
+target_map = "map.shidengdu"
+target_pos = [36, 18]
+[[maps.interactables]]
+id = "gather.west"
+kind = "gather"
+label = "溪畔灵草"
+pos = [12, 20]
+harvest = { item = "item.spirit_herb", qty = 3, regrow_minutes = 360 }
+[[maps.interactables]]
+id = "gather.south"
+kind = "gather"
+label = "露叶灵草"
+pos = [18, 20]
+harvest = { item = "item.spirit_herb", qty = 3, regrow_minutes = 360 }
+[[maps.interactables]]
+id = "gather.east"
+kind = "gather"
+label = "石隙灵草"
+pos = [24, 20]
+harvest = { item = "item.spirit_herb", qty = 3, regrow_minutes = 360 }
+[[maps.interactables]]
+id = "gather.quartz"
+kind = "gather"
+label = "山泉灵晶"
+pos = [29, 20]
+harvest = { item = "item.spirit_stone", qty = 1, regrow_minutes = 1440 }
+[[maps.interactables]]
+id = "gather.north"
+kind = "gather"
+label = "百年药丛"
+pos = [7, 6]
+harvest = { item = "item.spirit_herb", qty = 5, regrow_minutes = 1440 }
+[[maps.interactables]]
+id = "stele.wuting"
+kind = "sign"
+label = "散修遗刻"
+pos = [18, 6]
+text = "“我困在九层整整十二年，耗干一袋灵石才知，是心法走到了尽头。” 石壁下压着一页旧笺，画着溪心石台。台上灵气是谷外的两倍，最宜闭关。"
+[[maps.interactables]]
+id = "altar.wuting"
+kind = "sign"
+label = "洗髓台 · 灵气两倍"
+pos = [18, 12]
+text = "石台下的泉眼连着一条小灵脉。站在台上按 C，灵草与丹药在此炼化的修为翻倍。"

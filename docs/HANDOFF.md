@@ -1,93 +1,57 @@
 # 会话交接（HANDOFF）
 
-> 写给下一个会话：读完本文即可恢复工作。观测时点 2026-12-19。
+## 0.8.0 · 雾汀问道　2026-12-20
 
-## 1. 项目当前状态
+入口为 crates/dhx-sim/src 的 village.rs、sect.rs、cultivation.rs，及 godot/scripts 下的 game.gd、panels.gd、world_view.gd。分院和遗刻使用带稳定 ID 的地点，读档避免重生已死亡传功者。新功法在 data/techniques.toml，地图须经 scripts/gen_maps.py 生成。内容摘要按字节计算，.gitattributes 已固定 TOML 为 LF。正文基于当前 Rust 设计稿及用户描述，未定位到 C++ 版源码。
 
-- 项目：`E:\Code\rust\DaHuangXing-RS`（git 仓库已初始化，本地提交，未推送远程；分支 `main`）。
-- 版本 0.2.0，M3 修炼与突破 **已实现并验收通过**（cargo 63 测试 + Godot 无头 smoke/ui_smoke/selftest + 窗口实机 E2E 54 PASS/0 FAIL/25 截图）；M1 闭环保持在。
-- 架构：Rust 权威核心（`dhx-model/content/sim/save`）+ GDExtension 桥（`dhx-godot`）+ CLI（`dhx-cli`）+ Godot 4.7.2 视图层（`godot/`）。详见 `docs/ARCHITECTURE.md`。
+先检查 git status --short，保留已有工作区修改。执行 scripts/check.ps1，然后按 [测试计划](TEST_PLAN.md) 运行窗口验收。变更数据务必重新评估迁移白名单和固定种子回放。后续应优先补分院日常 NPC、动态目的地和上阶入门任务。当前限制和实测数据见 [测试报告](TEST_REPORT.md)。
 
-## 2. 最近一次开发内容
+窗口流程采集 37 张截图，最新结果为 86 项通过。旧版实档回归使用 fixtures/v070.manifest.json 和 v070.world.json，保持原始字节。两个平台均已打包，发布标签为 v0.8.0。
 
-- 完成 M0（工程/工具链/内容/桥接探针/素材与许可）与 M1 全部代码、内容、UI、测试、文档。
-- 关键修复：伤害公式分母；静态 NPC/交互物占用实体 ID 导致读档哈希漂移；悬赏面板每 tick 重建吞点击（含鼠标按下期间不重建）；GDScript `ready` 成员名冲突；瞄准改为跟踪 `InputEventMouseMotion.position`。
-- 实机 E2E（`godot/tests/e2e_play.gd`）最终 0 FAIL / 48 PASS / 0 次点击重试 / 22 截图（首领战 attempt 0 完成，tick 5240）。
+## 历史记录
 
-## 3. 关键文件与模块
+> 2026-12-19 23:51 Asia/Shanghai。项目 `E:\Code\rust\DaHuangXing-RS`，**v0.7.0「功法熟练度」已实现并通过当次自动化验证**；未提交/推送/上传；`.idea/` 外部未跟踪未触碰。勿 reset/checkout 覆盖前序未提交迭代。
 
-> v0.2.0（M3）新增：`crates/dhx-model/src/cultivation.rs`（Cultivation/BreakthroughRecord/AdvanceBlock）、`crates/dhx-sim/src/cultivation.rs`（打坐/自动精进/冲关/闭关/寿元）、`data/cultivation.toml`（规则+静室+灵脉）、`crates/dhx-sim/tests/cultivation.rs`（8 项）。
-> 修改：`crates/dhx-model/src/realm.rs`（Stage 阶梯）、`command.rs`/`event.rs`（Breakthrough/AdvanceWorld/新事件）、`save.rs`（schema 2）、`view.rs`（CultivationView）、`crates/dhx-sim/src/{components,game,systems,view}.rs`、`crates/dhx-save/src/lib.rs`（load_with_digest）、`crates/dhx-godot/src/lib.rs`（版本 0.2.0 + digest 校验）、`godot/scripts/{panels,game,hud}.gd`（C 面板）、`godot/tests/{smoke,ui_smoke,e2e_play}.gd`。
+## 1. 当前能力
 
-| 路径 | 作用 |
-|---|---|
-| `data/*.toml` | 内容定义权威来源（5 文件）；改后运行 `scripts/sync_data.ps1` |
-| `scripts/gen_maps.py` | 生成 `data/maps.toml`（含可达性自检）；改地图改这里 |
-| `crates/dhx-sim/src/game.rs` | `Game` 门面：new/from_save/submit/step/advance_realtime/view/map_view/snapshot/state_hash |
-| `crates/dhx-sim/src/systems.rs` | 11 个固定顺序系统（命令/移动/施法/AI/弹道/状态/死亡掉落/拾取/打坐/时钟/修订） |
-| `crates/dhx-sim/src/rules.rs`、`util.rs` | 纯规则（伤害/派生属性/装备加成）与几何（圆-格碰撞/滑动/扇形） |
-| `crates/dhx-sim/src/bot.rs` | 无头验收脚本玩家（真实命令 API） |
-| `crates/dhx-save/src/lib.rs` | 三槽 `SaveStore`（manifest/generations/校验/回退） |
-| `crates/dhx-godot/src/lib.rs` | `GameSession` GDExtension 类（JSON 接口） |
-| `crates/dhx-cli/src/*.rs` | 4 个 CLI 命令与退出码 |
-| `docs/BRIDGE.md` | 桥接字段级契约（改桥/改 UI 前必读） |
-| `godot/scripts/{main,game,panels,hud,world_view,creation,theme,backdrop,skill_slot}.gd` | Godot UI（程序化构建） |
-| `godot/tests/{smoke,ui_smoke,e2e_play}.gd` | 桥接冒烟 / UI 冒烟 / 窗口实机 E2E |
-| `fixtures/m1.replay.json` | 回放夹具（不要用 `simulate --out` 覆盖它） |
-| `tools/godot/`、`artifacts/` | 便携版 Godot 与 E2E 截图（均被 `.gitignore` 忽略） |
+M1闭环、M3修炼、M4世界/功法、M2八式神通/五行连携（v0.4）、四门主修战斗被动/火狐残傀（v0.5）、石灯渡工坊炼丹炼器5配方（v0.6）、**四门功法独立五档熟练度（v0.7）**。Rust权威模拟+Godot4纯视图，固定60Hz/14系统顺序，内容8 TOML。
 
-## 3.1 发行与安装（追加）
+## 2. v0.7.0 实现索引
 
-- 发行包构建：`scripts/build_release.ps1`（导出 → `scripts/package_release.py` → NSIS/Linux 安装器 → 自检）；安装说明与验证见 `docs/RELEASE.md`。
-- 导出预设：`godot/export_presets.cfg`（Windows Desktop / Linux，排除 `tests/*`，内嵌 PCK）。
-- 安装器源码：`installers/windows/DaHuangXing-RS.nsi`、`installers/linux/installer_header.sh`、`installers/README-release.txt`、`installers/THIRD_PARTY_NOTICES.txt`。
-- GitHub：`https://github.com/jinbilianshao99/DaHuangXing-RS`，Release `v0.1.0`。
+- **数据/校验**：`dhx-content/src/types.rs` `ProficiencyRules{thresholds[5],passive_bp[5],cost_discount[5],meditation_gain,cast_gain}` 与 `TechniqueFile.proficiency`；`data/techniques.toml [proficiency]` 默认门槛 `[0,60,180,420,840]`、倍率 `[10000,11000,12000,13000,15000]`、减免 `[0,1,2,3,4]`、+1/+2；`registry.rs` 校验并 `ContentRegistry::proficiency()`。
+- **规则**：`rules.rs::{mastery_rank,mastery_progress_bp,scaled_combat,active_scaled_combat,technique_matches_element,mastery_cost_discount_for,effective_mana_cost}`。仅缩放主修战斗被动；通用引气诀匹配任意元素主动神通并减免所有神通耗蓝；限定元素功法只匹配/减免同系；整数基点四舍五入。
+- **积累/消耗**：`systems.rs::grant_technique_proficiency` 只给当前有效主修加点、封顶840、跨档重算并 `TechniqueMasteryUp`；`sys_meditate` 每满60 tick +1（血蓝满也加）；`resolve_cast` 主动神通成功结算后匹配元素+2（被拒绝施法不到此处）；`start_cast` 实际扣除减免后耗蓝；`damage_enemy`/治疗/护盾使用缩放被动；`recompute_player_stats` 与 `from_save` 用缩放被动。普攻/无元素/被拒施法不积累。
+- **存档/视图/事件**：`PlayerSave/PlayerData.technique_proficiency:BTreeMap<String,u64>` serde default；读档过滤未习得/未知ID并封顶；`TechniqueView` 增 `proficiency/mastery_rank/mastery_label/mastery_next_threshold/mastery_progress_bp/mastery_bonus_bp/mastery_cost_discount`，`combat_summary`为当前档位缩放值；`SkillView.mana_cost`为实际值；`EventKind::TechniqueMasteryUp{technique,name,rank,label}`；桥接0.7.0，无新方法/命令。
+- **UI**：`panels.gd` 已习得功法卡片 `TechniqueMastery_<id>` 显示档位/进度/倍率/减免；为720p将左装备视窗最小高230→210、右行囊滚动190→170；实测已学一行h682、24条压力h666、滚动178。`game.gd` `mastery_log` 记录升档；HUD技能槽自动读实际耗蓝。
+- **版本/发行**：Cargo/lock、桥接、导出、NSIS(BOM EF BB BF)、Linux header、package_release.py、安装器README/NOTICES均0.7.0。
 
-## 4. 当前阻塞问题
+## 3. 当次验证
 
-无硬阻塞。待用户决策/外部条件：
-1. `dungeon/` 素材许可（禁止再分发）——公开仓库或发行前必须处理。
-2. Web 试玩是否继续（需 gdext Wasm 探针）或明确桌面先行。
-3. 是否提供旧版 Godot 项目源码/存档以执行 R0–R3 迁移（目前未找到）。
-4. 人工目视复核 UI 截图（本会话模型不支持读图）。
+- `scripts/check.ps1`：exit0 `ALL CHECKS PASSED`（`artifacts/v070_check.log`；曾因mastery测试函数多余生命周期被clippy拒绝，已修复重跑）。
+- `cargo test --workspace --locked`：**103 passed/0 failed/0 ignored**（前序97 + mastery5 + rules1）。
+- `dhx validate`：8技能/28物品/6敌/1任务/7地图/5配方；digest `9a09f3a5f252b7bcd1631649090cdc3fa7f9768c348ba3370bdb4787921dacf0`。
+- `dhx simulate --seed 2026`：真实报告 `.staging/v070-sim-report.json`；ticks17283/karma30/copper493/picked24/equipped7/kills16/deaths1；completed/reload_verified=true；state_hash `0d6c33b34304f8d3d2f8eec9a63fcd5814cfd560178d0a3f1404d93685ac049d`；夹具已回填，CLI9项通过。
+- Godot `smoke.gd` **28 PASS/0 failed**（`artifacts/v070_smoke.log`）；`ui_smoke.gd` **50 PASS/0 failed**（`artifacts/v070_ui_smoke.log`，熟练度行与布局）。
+- 窗口 `e2e_play.gd`：最终见 [TEST_REPORT.md](TEST_REPORT.md)；只回归既有主线，不含长时间打坐升档专项。
+- 本地安装包：见 [RELEASE.md](RELEASE.md)（未上传）。
 
-## 5. 最近一次真实验证结果（2026-12-19，本机）
+## 4. 限制/未验证
 
-- `cargo fmt --all -- --check` / `cargo check --workspace --all-targets --locked` / `cargo clippy --workspace --all-targets --locked -- -D warnings` / `cargo build --workspace --release --locked`：全部 exit 0。
-- `cargo test --workspace --locked`：50 passed / 0 failed。
-- `dhx validate`：digest `a371661c…e1e9e`；`dhx simulate --seed 2026`：ticks 6356、karma 30、copper 484、`reload_verified=true`；`dhx replay --verify-hash`：通过；`dhx inspect-save`：slot 1 gen 2、payload_verified true。
-- Godot 无头：`smoke.gd` 0 failures、`ui_smoke.gd` 0 failures、主场景 180 帧无错误。
-- Godot 窗口实机：`e2e_play.gd` 0 FAIL / 48 PASS / 22 截图（`artifacts/screenshots/`）。
+- 熟练度只统一缩放被动+减免耗蓝，无每门专属分支/技能树/新段数/主动技；数值首轮初值未经大样本平衡。
+- 熟练度UI绑定用合成视图验证；未真实窗口长时打坐观察升档提示/技能栏变化，未人工目视手感。
+- 工坊仍5固定配方100%成功；Linux桌面图形/Web/macOS未验证；无性能基准/审计工具；无旧档迁移。
 
-## 6. 下一阶段具体任务
+## 5. 下一步
 
-1. 人工试玩复核（窗口运行）与反馈收集。
-2. 素材许可收口（替换 `dungeon/`）。
-3. 启动 M2（战斗扩展）或 M3（修炼与突破）；开工前先读 `docs/DESIGN.md` §3 未做项与 `docs/ROADMAP.md` 依赖。
-4. 若要做性能/平衡：引入 Criterion 与 `dhx balance`（设计稿 §13）。
+人工试玩成长节奏并校准；补真实窗口升档专项E2E；后续可做专属功法分支/主动技、修炼丹药或生产失败产物/批量/市场。新素材先核实原始许可；获授权后才提交推送发布。
 
-## 7. 恢复工作命令
+## 6. 恢复命令
 
 ```powershell
 cd E:\Code\rust\DaHuangXing-RS
-
-# 1) 环境检查（Godot 便携版在 tools/godot/，不入库；缺失时重新下载 4.7.2-stable win64 解压到 tools/godot/）
-.\tools\godot\Godot_v4.7.2-stable_win64_console.exe --version
-
-# 2) 全量门禁（fmt/check/clippy/test/release + 同步 data + 构建扩展 + Godot 无头冒烟）
-.\scripts\check.ps1
-
-# 3) 单独运行各层
-cargo test --workspace --locked
-cargo run -p dhx-cli -- validate --data data
-cargo run -p dhx-cli -- replay --file fixtures/m1.replay.json --verify-hash
-.\tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path godot --import      # 干净检出首次必做
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\check.ps1
+cargo test -p dhx-sim --test mastery --locked -- --nocapture
 .\tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path godot --script res://tests/smoke.gd
 .\tools\godot\Godot_v4.7.2-stable_win64_console.exe --headless --path godot --quit-after 600 --script res://tests/ui_smoke.gd
-.\tools\godot\Godot_v4.7.2-stable_win64_console.exe --path godot --script res://tests/e2e_play.gd   # 窗口实机 E2E（约 4 分钟，截图写到 artifacts/screenshots/）
-
-# 4) 运行游戏
-.\scripts\run_godot.ps1
+.\tools\godot\Godot_v4.7.2-stable_win64_console.exe --path godot --script res://tests/e2e_play.gd
 ```
-
-> 注意：`e2e_play.gd` 通过 `Input.parse_input_event` 注入真实输入事件并截屏；运行期间会弹出一个 1280×720 的 Godot 窗口约 4 分钟，结束自动关闭。若中途失败可用 `tasklist | grep -i godot` 找 PID 后 `taskkill /PID <pid> /F` 清理。

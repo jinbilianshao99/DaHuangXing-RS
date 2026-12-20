@@ -2,7 +2,7 @@ schema_version = 1
 
 # 修炼与突破规则（M3）
 [rules]
-# 打坐时每秒获得的修为（千分点：1200 = 1.2 点/秒）
+# 闭关炼化的基础速率（千分点，每日折算 60 单位，普通打坐不产修为）
 base_rate_per_second = 1200
 # 静室/打坐点的环境倍率（基点）
 quiet_spot_bp = 15000
@@ -25,22 +25,29 @@ mortal_threshold = 30000
 qi_layer_threshold = 40000
 big_realm_threshold = 120000
 high_realm_threshold = 360000
-# 大境界突破所需材料（未绑定则无需）
-# breakthrough_material = "item.foundation_pill"
+# 冲关稳脉，每次实际尝试消耗一枚下品灵石
+breakthrough_material = "item.spirit_stone"
 # 各境界基础寿元（凡人/炼气/筑基/结丹/元婴/化神）；留空用设计稿默认值
 lifespan_years = []
 
 # 静室（打坐点）
 [[quiet_spots]]
 map = "map.shidengdu"
-pos = [17, 14]
+pos = [33, 22]
 radius_tiles = 2
 name = "石灯渡·老槐树下"
 
 # 灵脉（灵气浓郁之地，环境倍率更高）
 [[spirit_veins]]
 map = "map.heifenglin"
-pos = [50, 24]
+pos = [50, 30]
 radius_tiles = 3
 env_bp = 25000
 name = "黑风林·古灵脉"
+
+[[spirit_veins]]
+map = "map.wuting"
+pos = [18, 12]
+radius_tiles = 2
+env_bp = 20000
+name = "雾汀谷·洗髓台"

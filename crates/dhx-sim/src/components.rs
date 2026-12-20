@@ -8,14 +8,15 @@ use std::sync::Arc;
 
 use bevy_ecs::prelude::*;
 use dhx_content::ContentRegistry;
-use dhx_content::types::{EnemyKind, StatusKind, TileKind};
+use dhx_content::types::{EnemyKind, NpcTopic, RoutineStop, StatusKind, TileKind};
 use dhx_model::character::{Attributes, Origin, SpiritualRoot};
 use dhx_model::command::CommandEnvelope;
 use dhx_model::cultivation::Cultivation;
+use dhx_model::element::Element;
 use dhx_model::event::DomainEvent;
 use dhx_model::geometry::{Pos, Vec2};
 use dhx_model::realm::Realm;
-use dhx_model::save::{DropSave, Equipment, ItemInstance, KarmaEntry, QuestState};
+use dhx_model::save::{CraftJobSave, DropSave, Equipment, ItemInstance, KarmaEntry, QuestState};
 
 // ---------------------------------------------------------------------------
 // Components
@@ -105,6 +106,13 @@ pub struct StatusInstance {
     pub source_is_player: bool,
 }
 
+/// 五行灵印：玩家以某元素命中后留在敌人身上的短暂标记，供后续技能触发连携。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ElementMark {
+    pub element: Element,
+    pub expires_tick: u64,
+}
+
 #[derive(Component, Debug, Clone)]
 pub struct Enemy {
     pub def_id: String,
@@ -124,14 +132,22 @@ pub struct Enemy {
     pub phase: u8,
     pub summoned: bool,
     pub statuses: Vec<StatusInstance>,
+    /// 最近的元素灵印（M2）；过期后由伤害结算与视图忽略。
+    pub mark: Option<ElementMark>,
 }
 
-#[derive(Component, Debug)]
+#[derive(Component, Debug, Clone)]
 pub struct Npc {
     pub def_id: String,
     pub name: String,
     pub dialogue: Vec<String>,
     pub sprite: String,
+    pub greeting: String,
+    pub routine: Vec<RoutineStop>,
+    pub topics: Vec<NpcTopic>,
+    pub current_stop: usize,
+    pub wait_until_tick: u64,
+    pub activity: String,
 }
 
 #[derive(Component, Debug)]
@@ -178,7 +194,6 @@ pub struct RegistryRes(pub Arc<ContentRegistry>);
 pub struct ClockRes {
     pub tick: u64,
     pub world_minute: u64,
-    pub sub_ticks: u32,
 }
 
 #[derive(Resource, Debug, Clone, Copy)]
@@ -255,14 +270,20 @@ pub struct PlayerData {
     pub cultivation: Cultivation,
     /// M3: spirit stones [下品, 中品, 上品, 极品].
     pub spirit_stones: [u32; 4],
-    /// M3: fractional cultivation accumulator in thousandths of a point.
-    pub cultivation_frac: i64,
-    /// M3: last tick on which cultivation was awarded while meditating.
-    pub last_cultivate_tick: u64,
     /// M3: active retreat (闭关) request: days requested (0 = none).
     pub retreat_days: u32,
     /// M3: days already processed in the current retreat.
     pub retreat_days_done: u32,
+    /// M4: learned technique ids.
+    pub learned_techniques: Vec<String>,
+    /// M4: currently active technique id.
+    pub active_technique: Option<String>,
+    /// M4: triggered one-shot NPC topics ("npc_id:topic_id").
+    pub topic_flags: Vec<String>,
+    /// v0.6.0: escrowed production job (at most one at a time).
+    pub craft_job: Option<CraftJobSave>,
+    /// v0.7.0: accumulated mastery points per learned technique id.
+    pub technique_proficiency: std::collections::BTreeMap<String, u64>,
 }
 
 #[derive(Resource, Debug, Clone, Copy)]
@@ -315,6 +336,15 @@ pub struct Revision(pub u64);
 pub struct TimeAccum {
     pub accum: f64,
 }
+
+/// Cached NPC state for maps other than the current one.
+#[derive(Resource, Debug, Default)]
+pub struct NpcStatesCache {
+    pub states: HashMap<(String, String), dhx_model::save::NpcStateSave>,
+}
+
+#[derive(Resource, Default)]
+pub(crate) struct HarvestTimes(pub std::collections::BTreeMap<String, u64>);
 
 /// Throttles repeated "inventory full" toasts to one per 120 ticks.
 #[derive(Resource, Debug, Default)]

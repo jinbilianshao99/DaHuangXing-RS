@@ -12,12 +12,14 @@ var menu_screen: Control
 var creation_screen: Control
 var game_screen: Control
 var _menu_panels: Control
+## 场景测试在入树前指定独立槽目录，避免覆盖玩家手动存档。
+var saves_path := "user://saves"
 
 func _ready() -> void:
 	_register_actions()
 	session = GameSession.new()
 	var data_dir := _resolve_data_dir()
-	var saves_dir := ProjectSettings.globalize_path("user://saves")
+	var saves_dir := ProjectSettings.globalize_path(saves_path)
 	if OS.get_cmdline_user_args().has("--selftest"):
 		_run_selftest(data_dir)
 		return
@@ -60,6 +62,8 @@ func _run_selftest(data_dir: String) -> void:
 		get_tree().quit(1)
 		return
 	var v0: Dictionary = ng.get("view", {})
+	var villagers := _parse_dict(session.get_village())
+	var sects := _parse_dict(session.get_sects())
 	var save_res: Dictionary = _parse_dict(session.request_save(1))
 	if not bool(save_res.get("ok", false)):
 		print("DHX_SELFTEST_FAIL save: ", _err_message(save_res))
@@ -74,6 +78,13 @@ func _run_selftest(data_dir: String) -> void:
 	var p0: Dictionary = v0.get("player", {})
 	var p1: Dictionary = v1.get("player", {})
 	var ok: bool = str(v1.get("map", "")) == "map.shidengdu" \
+		and sects.get("halls", {}).size() == 2 \
+		and _parse_dict(session.get_sects()) == sects \
+		and ResourceLoader.exists("res://assets/dahuang/village.png") \
+		and ResourceLoader.exists("res://assets/dahuang/residents.png") \
+		and ResourceLoader.exists("res://assets/dahuang/meadow.png") \
+		and villagers.get("residents", []).size() == 7 \
+		and _parse_dict(session.get_village()) == villagers \
 		and str(p1.get("name", "")) == "Selftest" \
 		and int(p1.get("hp", 0)) == int(p0.get("hp", -1)) \
 		and int(v1.get("tick", -1)) == int(v0.get("tick", -2)) \

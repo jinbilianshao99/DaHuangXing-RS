@@ -1,0 +1,29 @@
+{
+  "magic": "DHXSAVE1",
+  "slot": 1,
+  "save_schema": 3,
+  "game_version": "0.7.0",
+  "content_digest": "9a09f3a5f252b7bcd1631649090cdc3fa7f9768c348ba3370bdb4787921dacf0",
+  "world_seed": 2026,
+  "tick": 17283,
+  "calendar": {
+    "year": 1,
+    "month": 1,
+    "day": 1,
+    "hour": 12,
+    "minute": 48
+  },
+  "generation": 2,
+  "payload_len": 3607,
+  "hash": "0d6c33b34304f8d3d2f8eec9a63fcd5814cfd560178d0a3f1404d93685ac049d",
+  "updated_at_unix": 1797696716,
+  "summary": {
+    "player_name": "林青",
+    "realm_label": "凡人",
+    "map_name": "map.shidengdu",
+    "calendar_text": "大荒历 1年1月1日 12:48",
+    "karma": 30,
+    "copper": 493,
+    "tick": 17283
+  }
+}

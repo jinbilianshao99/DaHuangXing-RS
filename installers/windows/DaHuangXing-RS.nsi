@@ -7,12 +7,12 @@ Unicode true
   !define PAYLOAD_DIR "..\..\dist\stage\windows"
 !endif
 !ifndef OUTFILE
-  !define OUTFILE "..\..\dist\release\DaHuangXing-RS-v0.2.0-windows-x86_64-setup.exe"
+  !define OUTFILE "..\..\dist\release\DaHuangXing-RS-v0.8.0-windows-x86_64-setup.exe"
 !endif
 
 !define APP_NAME "凡人问仙录·大荒行"
 !define APP_ID "DaHuangXing-RS"
-!define APP_VERSION "0.2.0"
+!define APP_VERSION "0.8.0"
 !define APP_PUBLISHER "DaHuangXing-RS"
 !define APP_EXE "DaHuangXing-RS.exe"
 
@@ -25,7 +25,7 @@ SetCompressor /SOLID lzma
 
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "${APP_NAME} ${APP_VERSION}"
-!define MUI_WELCOMEPAGE_TEXT "将安装 ${APP_NAME}（DaHuangXing-RS M1 首个可玩垂直切片）。\r\n\r\n本安装包包含 Windows x86_64 可执行文件、GDExtension 桥接库、内容定义与许可声明。\r\n\r\n点击「下一步」继续，可在「选择安装位置」页修改安装目录。"
+!define MUI_WELCOMEPAGE_TEXT "将安装 ${APP_NAME}（DaHuangXing-RS v0.8.0：雾汀问道）。\r\n\r\n本安装包包含 Windows x86_64 可执行文件、GDExtension 桥接库、内容定义与许可声明。\r\n\r\n点击「下一步」继续，可在「选择安装位置」页修改安装目录。"
 !define MUI_DIRECTORYPAGE_TEXT_TOP "请选择 ${APP_NAME} 的安装目录。安装不会写入系统目录或修改 PATH；卸载时仅删除本目录下的文件与快捷方式。"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "立即运行 ${APP_NAME}"

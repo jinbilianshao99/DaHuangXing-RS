@@ -17,7 +17,7 @@ use dhx_model::save::SaveData;
 use dhx_save::SaveStore;
 use dhx_sim::Game;
 
-const BRIDGE_VERSION: &str = "0.2.0";
+const BRIDGE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// godot 0.5 converts `&str` into GString, not owned String.
 fn gs(s: String) -> GString {
@@ -69,6 +69,7 @@ impl GameSession {
                         "enemies": report.enemies,
                         "quests": report.quests,
                         "maps": report.maps,
+                        "recipes": report.recipes,
                     }
                 })
                 .to_string())
@@ -121,7 +122,11 @@ impl GameSession {
             return gs(err("invalid_slot", "槽位非法"));
         };
         let store = SaveStore::new(root);
-        match store.load_with_digest(slot_u8, Some(reg.digest.as_str())) {
+        match store.load(slot_u8) {
+            Ok(loaded) if !Game::accepts_content(&reg, &loaded.data) => {
+                let e = dhx_save::SaveError::ContentDigestMismatch;
+                gs(err(e.code(), e.to_string()))
+            }
             Ok(loaded) => match Game::from_save(reg, &loaded.data) {
                 Ok(mut game) => {
                     let view = game.view();
@@ -168,6 +173,25 @@ impl GameSession {
             Some(game) => gs(serde_json::to_string(&game.view()).unwrap_or_else(|_| "{}".into())),
             None => GString::from("{}"),
         }
+    }
+
+    /// On-demand local residents, plans and recent transactions for the journal.
+    #[func]
+    fn get_village(&mut self) -> GString {
+        match self.game.as_mut() {
+            Some(game) => {
+                gs(serde_json::to_string(&game.village_view()).unwrap_or_else(|_| "{}".into()))
+            }
+            None => GString::from("{}"),
+        }
+    }
+
+    #[func]
+    fn get_sects(&self) -> GString {
+        self.game
+            .as_ref()
+            .map(|g| gs(serde_json::to_string(&g.sect_view()).unwrap_or_default()))
+            .unwrap_or_default()
     }
 
     /// Terrain snapshot (sent to the renderer when the map changes).

@@ -1,0 +1,4 @@
+# The save and replay content digest includes the exact bytes of each TOML file.
+/data/*.toml text eol=lf
+/godot/data/*.toml text eol=lf
+/fixtures/v070.*.json -text

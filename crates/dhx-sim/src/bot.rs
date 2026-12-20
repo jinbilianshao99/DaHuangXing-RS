@@ -242,7 +242,8 @@ impl<'a> Bot<'a> {
             return true;
         }
         self.meditate_to_full(1600);
-        self.move_towards(tile_center([37, 14]), 800, 1500);
+        self.travel_waypoints(&[[50, 25], [58, 25], [64, 25]]);
+        self.move_towards(tile_center([68, 25]), 800, 1200);
         self.submit(Command::Interact);
         self.step();
         self.step();
@@ -452,12 +453,21 @@ impl<'a> Bot<'a> {
     }
 
     fn travel_waypoints(&mut self, waypoints: &[[i32; 2]]) -> bool {
+        let start_map = self.game.current_map();
         for wp in waypoints {
+            if self.game.current_map() != start_map {
+                return false;
+            }
             let target = tile_center(*wp);
             let mut attempts = 0;
             loop {
                 attempts += 1;
                 if attempts > 12 || !self.budget_left() {
+                    let v = self.game.view();
+                    self.log(format!(
+                        "travel_waypoints 失败: wp={wp:?} map={} pos=({},{}) attempts={attempts}",
+                        v.map, v.player.pos.x, v.player.pos.y
+                    ));
                     return false;
                 }
                 let view = self.game.view();
@@ -479,10 +489,69 @@ impl<'a> Bot<'a> {
         true
     }
 
+    /// 走到 NPC 身边并与其聊某个话题（NPC 会走动，按当前坐标追踪）。
+    fn talk_to_npc(&mut self, npc_id: &str, topic: &str, max_chase: u32) -> bool {
+        for _ in 0..max_chase {
+            if !self.budget_left() {
+                return false;
+            }
+            let view = self.game.view();
+            let Some(pos) = view
+                .entities
+                .iter()
+                .find(|e| e.kind == "npc" && e.def_id == npc_id)
+                .map(|e| e.pos)
+            else {
+                return false;
+            };
+            if view.player.pos.dist(pos) <= 1000 {
+                self.submit(Command::Talk {
+                    npc: npc_id.to_string(),
+                    topic: topic.to_string(),
+                });
+                self.step();
+                self.step();
+                return true;
+            }
+            self.move_towards(pos, 600, 90);
+        }
+        false
+    }
+
+    /// 向村长讨要《引气诀》并研习（M4：先修功法，方可引气入体）。
+    fn acquire_technique(&mut self) -> bool {
+        let _ = self.talk_to_npc("npc.village_head", "yinqi", 24);
+        let view = self.game.view();
+        let Some(item_id) = view
+            .inventory
+            .iter()
+            .find(|i| i.def_id == "item.manual_yinqi")
+            .map(|i| i.instance_id)
+        else {
+            self.log("未拿到《引气诀》秘籍");
+            return false;
+        };
+        self.submit(Command::LearnTechnique { item: item_id });
+        self.step();
+        self.step();
+        let ok = self
+            .game
+            .view()
+            .player
+            .techniques
+            .iter()
+            .any(|t| t.id == "tech.yinqi" && t.learned);
+        self.log(format!("研习《引气诀》: {ok}"));
+        ok
+    }
+
     /// Full M1 gameplay loop (everything except the save/load round-trip).
     pub fn run_acceptance(&mut self) -> BotReport {
+        // 0) 向村长讨《引气诀》并研习（为闭关炼化和冲关做准备）。
+        let learned = self.acquire_technique();
+        self.log(format!("习得功法: {learned}"));
         // 1) Walk to the bounty board in 石灯渡 and accept the quest.
-        let board = tile_center([21, 12]);
+        let board = tile_center([40, 22]);
         self.move_towards(board, 900, 600);
         self.submit(Command::AcceptQuest {
             quest: QUEST_ID.to_string(),
@@ -496,7 +565,8 @@ impl<'a> Bot<'a> {
         ));
 
         // 2) Cross the bridge to the forest portal.
-        let portal = tile_center([37, 14]);
+        let portal = tile_center([68, 25]);
+        self.travel_waypoints(&[[50, 25], [58, 25], [64, 25]]);
         self.move_towards(portal, 800, 1200);
         self.submit(Command::Interact);
         self.step();
@@ -508,8 +578,19 @@ impl<'a> Bot<'a> {
         ));
 
         // 3) Advance through the forest, clearing enemies and picking up gear.
-        let approach: [[i32; 2]; 6] = [[8, 20], [14, 20], [20, 20], [26, 20], [30, 20], [38, 16]];
-        let boss_path: [[i32; 2]; 2] = [[41, 14], [45, 16]];
+        let approach: [[i32; 2]; 10] = [
+            [8, 30],
+            [16, 30],
+            [22, 30],
+            [28, 30],
+            [34, 30],
+            [40, 30],
+            [48, 30],
+            [56, 30],
+            [62, 30],
+            [68, 31],
+        ];
+        let boss_path: [[i32; 2]; 3] = [[72, 31], [74, 31], [76, 31]];
         for _attempt in 0..4 {
             if !self.go_to_forest() {
                 self.log("无法进入黑风林");
@@ -553,18 +634,20 @@ impl<'a> Bot<'a> {
         }
 
         // 4) Walk back to the forest portal and return to 石灯渡.
-        let back: [[i32; 2]; 8] = [
-            [41, 14],
-            [38, 16],
-            [30, 20],
-            [26, 20],
-            [20, 20],
-            [14, 20],
-            [8, 20],
-            [3, 20],
+        let back: [[i32; 2]; 10] = [
+            [70, 31],
+            [64, 30],
+            [56, 30],
+            [48, 30],
+            [40, 30],
+            [34, 30],
+            [28, 30],
+            [22, 30],
+            [14, 30],
+            [6, 30],
         ];
         self.travel_waypoints(&back);
-        let portal_back = tile_center([2, 20]);
+        let portal_back = tile_center([2, 30]);
         self.move_towards(portal_back, 700, 300);
         self.submit(Command::Interact);
         self.step();
@@ -572,7 +655,8 @@ impl<'a> Bot<'a> {
         self.log(format!("返村后地图: {}", self.game.current_map()));
 
         // 5) Claim the reward at the board.
-        let route_home: [[i32; 2]; 4] = [[35, 14], [30, 14], [24, 14], [21, 13]];
+        let route_home: [[i32; 2]; 6] =
+            [[62, 26], [54, 26], [46, 26], [42, 25], [40, 24], [40, 23]];
         self.travel_waypoints(&route_home);
         self.move_towards(board, 900, 400);
         self.submit(Command::ClaimQuest {

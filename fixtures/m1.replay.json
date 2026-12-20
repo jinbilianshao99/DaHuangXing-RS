@@ -16,9 +16,9 @@
       "charisma": 50
     }
   },
-  "expected_hash": "19911e21eacf53f1a5063bfe862a520c38b7e40deb6adc2eb4ee09dee858bb6a",
+  "expected_hash": "4fe1e04d05615335a591f396960e961a7c093029d085866cef68c0a8c639ddf4",
   "expected_karma": 30,
-  "expected_copper": 484,
-  "expected_ticks": 6356,
-  "note": "M1 acceptance replay: 标准验收角色（林青/修仙世家/18/木灵根/根骨60其余50），seed 2026；由 dhx simulate 产出后整理为回放 fixture。"
+  "expected_copper": 493,
+  "expected_ticks": 17283,
+  "note": "M1 acceptance replay: 标准验收角色（林青/修仙世家/18/木灵根/根骨60其余50），seed 2026；由 dhx simulate 产出后整理为回放 fixture。（v0.8.0：村账、全地图行程和统一历法入档后重生成；分院日结，digest be6553d7…92cf）"
 }

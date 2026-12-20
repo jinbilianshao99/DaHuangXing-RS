@@ -97,27 +97,60 @@ pub fn sync_realm_fields(pd: &mut PlayerData) {
     pd.age = pd.cultivation.age_years;
 }
 
-/// Cultivation rate in thousandths of a point per real second while meditating.
-/// Q = B × G(灵根) × T(悟性) × E(环境) × S(状态).
-pub fn rate_per_second(rules: &Rules, pd: &PlayerData, env: &EnvInfo, meditating: bool) -> i64 {
-    if !meditating {
+pub(crate) const HERB: &str = "item.spirit_herb";
+pub(crate) const PILL: &str = "item.potion_mana";
+
+/// One day of refinement, in thousandths. Round only after multiplying all modifiers.
+pub(crate) fn daily_gain(
+    rules: &Rules,
+    pd: &PlayerData,
+    env: &EnvInfo,
+    tech_rate_bp: Option<i64>,
+) -> i64 {
+    let Some(tech_bp) = tech_rate_bp else {
         return 0;
-    }
-    let root_bp: i64 = match &pd.spiritual_root {
+    };
+    let root_bp: i128 = match &pd.spiritual_root {
         SpiritualRoot::Single { .. } => 10_000,
         SpiritualRoot::Dual { .. } => 9_000,
         SpiritualRoot::Heavenly => 11_000,
     };
-    let comp_bp: i64 =
-        (10_000 + i64::from(pd.attributes.comprehension - 50) * 200).clamp(5_000, 15_000);
-    let base = rules.base_rate_per_second.max(0);
-    base * root_bp / 10_000 * comp_bp / 10_000 * i64::from(env.env_bp.max(0)) / 10_000
+    let comp_bp =
+        (10_000 + (i128::from(pd.attributes.comprehension) - 50) * 200).clamp(5_000, 15_000);
+    let raw = i128::from(rules.base_rate_per_second)
+        * 60
+        * root_bp
+        * comp_bp
+        * i128::from(env.env_bp.clamp(0, 100_000))
+        * i128::from(tech_bp.clamp(0, 100_000));
+    (raw / 10_000_i128.pow(4)).clamp(0, i128::from(i64::MAX / 3)) as i64
+}
+
+/// 当前生效功法的修炼倍率（未修习/未设置功法时为 None）。
+pub fn active_tech_rate_bp(world: &World) -> Option<i64> {
+    let reg = world.resource::<RegistryRes>().0.clone();
+    let pd = world.resource::<PlayerData>();
+    let active = pd.active_technique.as_deref()?;
+    if !pd.learned_techniques.iter().any(|t| t == active) {
+        return None;
+    }
+    reg.technique(active)
+        .map(|d| i64::from(d.rate_multiplier_bp))
+}
+
+pub(crate) fn supports_realm(world: &World) -> bool {
+    let pd = world.resource::<PlayerData>();
+    let cult = &pd.cultivation;
+    pd.active_technique
+        .as_deref()
+        .and_then(|id| world.resource::<RegistryRes>().0.technique(id))
+        .is_some_and(|t| t.max_realm.index() >= cult.realm.index())
 }
 
 /// Award cultivation points (thousandths); automatic minor-stage advancement when full.
 /// Major-realm steps stop at full and await `Command::Breakthrough`.
 pub fn add_cultivation_points(world: &mut World, amount: i64) -> bool {
-    if amount <= 0 {
+    if amount <= 0 || !supports_realm(world) {
         return false;
     }
     let reg = world.resource::<RegistryRes>().0.clone();
@@ -138,7 +171,10 @@ pub fn add_cultivation_points(world: &mut World, amount: i64) -> bool {
             }
             remaining -= (th - pd.cultivation.points).max(0);
             pd.cultivation.points = th;
-            if pd.cultivation.needs_breakthrough() {
+            if pd.cultivation.needs_breakthrough()
+                || (pd.cultivation.realm == Realm::SoulFormation
+                    && pd.cultivation.stage == Stage::Peak)
+            {
                 break;
             }
             let Some((nr, ns)) = pd.cultivation.realm.next_breakthrough(pd.cultivation.stage)
@@ -211,23 +247,46 @@ pub fn try_breakthrough(world: &mut World) -> Result<BreakthroughRecord, Advance
     if cult.lifespan_death_fired {
         return Err(AdvanceBlock::LifespanExhausted);
     }
-    if !cult.is_full() {
+    if cult.points < threshold_of(&rules, cult.realm, cult.stage) as i64 {
         return Err(AdvanceBlock::NotFull);
     }
     if !cult.needs_breakthrough() {
         return Err(AdvanceBlock::NeedsBreakthrough);
     }
-    if let Some(mat) = &rules.breakthrough_material {
-        let owned: u32 = world
-            .resource::<PlayerData>()
-            .inventory
-            .iter()
-            .filter(|i| &i.def_id == mat)
-            .map(|i| i.quantity)
-            .sum();
-        if owned == 0 {
-            return Err(AdvanceBlock::NeedsMaterial(mat.clone()));
+    // 功法门槛：必须先修习功法，且功法品阶足以支撑下一次大境界。
+    {
+        let pd = world.resource::<PlayerData>();
+        let next_realm = cult.realm.next_breakthrough(cult.stage).map(|(nr, _)| nr);
+        match pd.active_technique.as_deref() {
+            None => return Err(AdvanceBlock::NoTechnique),
+            Some(tid) => {
+                if !pd.learned_techniques.iter().any(|t| t == tid) {
+                    return Err(AdvanceBlock::NoTechnique);
+                }
+                let Some(tdef) = reg.technique(tid) else {
+                    return Err(AdvanceBlock::NoTechnique);
+                };
+                if let Some(nr) = next_realm
+                    && tdef.max_realm.index() < nr.index()
+                {
+                    return Err(AdvanceBlock::TechniqueInsufficient(
+                        nr.label_zh().to_string(),
+                    ));
+                }
+            }
         }
+    }
+    if retreat_block(world).is_some() {
+        return Err(AdvanceBlock::NeedsPlace);
+    }
+    if let Some(mat) = &rules.breakthrough_material
+        && crate::systems::count_item(world.resource::<PlayerData>(), mat) == 0
+    {
+        return Err(AdvanceBlock::NeedsMaterial(
+            reg.item(mat)
+                .map(|it| it.name.clone())
+                .unwrap_or_else(|| mat.clone()),
+        ));
     }
     let env = env_at(world, &map_id, pos);
     let chance = breakthrough_chance(&rules, world.resource::<PlayerData>(), &env);
@@ -235,11 +294,7 @@ pub fn try_breakthrough(world: &mut World) -> Result<BreakthroughRecord, Advance
     let mut rng = DetRng::stream(seed, "breakthrough", tick, cult.realm.index() as u64);
     let success = rng.chance_bp(chance as u32);
     if let Some(mat) = &rules.breakthrough_material {
-        let mut pd = world.resource_mut::<PlayerData>();
-        if let Some(inst) = pd.inventory.iter_mut().find(|i| &i.def_id == mat) {
-            inst.quantity = inst.quantity.saturating_sub(1);
-        }
-        pd.inventory.retain(|i| i.quantity > 0);
+        crate::systems::consume_item(&mut world.resource_mut::<PlayerData>(), mat, 1);
     }
     let from_label = cult.label();
     let mut record = BreakthroughRecord {
@@ -334,11 +389,20 @@ pub fn advance_world_minutes(world: &mut World, minutes: u64) {
     if minutes == 0 {
         return;
     }
-    {
-        let mut clock = world.resource_mut::<ClockRes>();
-        clock.world_minute = clock.world_minute.saturating_add(minutes);
+    let start = world.resource::<ClockRes>().world_minute;
+    let end = start.saturating_add(minutes);
+    world.resource_mut::<ClockRes>().world_minute = end;
+    if start / 60 != end / 60 {
+        world
+            .resource_mut::<crate::village::Village>()
+            .advance(start, end);
     }
-    advance_ages(world, minutes);
+    if start / MINUTES_PER_DAY != end / MINUTES_PER_DAY {
+        world
+            .resource_mut::<crate::sect::Sects>()
+            .advance(start / MINUTES_PER_DAY, end / MINUTES_PER_DAY);
+    }
+    advance_ages(world, end - start);
 }
 
 /// Age the player by `minutes` of world time; 寿尽 → death (once).
@@ -383,119 +447,150 @@ pub fn advance_ages(world: &mut World, minutes: u64) {
     }
 }
 
-/// Batch retreat: advance `days` days awarding cultivation while safe, stopping
-/// early on death, lifespan exhaustion, or a full major-realm step.
-pub fn retreat(world: &mut World, days: u32) -> u32 {
-    let reg = world.resource::<RegistryRes>().0.clone();
-    let rules = reg.cultivation().clone();
+/// 与视图共用的安全条件。危险区清场后才能借用古灵脉。
+pub(crate) fn retreat_block(world: &mut World) -> Option<(&'static str, &'static str)> {
+    if active_tech_rate_bp(world).is_none() {
+        return Some(("no_technique", "请先向村长请教，在行囊中研习《引气诀》"));
+    }
+    if !supports_realm(world) {
+        return Some(("technique_cap", "主修功法已到尽头，请改修更高阶心法"));
+    }
+    rest_block(world)
+}
+
+pub(crate) fn rest_block(world: &mut World) -> Option<(&'static str, &'static str)> {
     let pe = world.resource::<PlayerEntity>().0;
-    let alive = world.get::<Vitals>(pe).map(|v| v.hp > 0).unwrap_or(false);
-    if !alive {
-        crate::util::error_event(world, "dead", "重伤状态下无法闭关");
+    if !world.get::<Vitals>(pe).is_some_and(|v| v.hp > 0) {
+        return Some(("dead", "重伤时无法行功"));
+    }
+    let pd = world.resource::<PlayerData>();
+    if pd.cultivation.realm == Realm::Ascended {
+        return Some(("already_ascended", "已登仙境"));
+    }
+    if pd.cast.is_some() || pd.dash.is_some() || !pd.statuses.is_empty() {
+        return Some(("busy", "收招或异常状态结束后才能行功"));
+    }
+    let pos = world.get::<Position>(pe)?.0;
+    let mut enemies = world.query::<(&Enemy, &Vitals, &Position)>();
+    if enemies.iter(world).any(|(enemy, v, at)| {
+        v.hp > 0 && (enemy.aggro || pos.dist(at.0) <= 10 * i64::from(TILE_UNITS))
+    }) {
+        return Some(("in_combat", "附近有敌人，请先到安全处"));
+    }
+    None
+}
+
+/// 闭关每日消耗一株灵草，到达大境界瓶颈或用完药材立即停止。
+pub fn retreat(world: &mut World, days: u32) -> u32 {
+    refine(world, days, HERB, 1)
+}
+
+pub(crate) fn refine_pill(world: &mut World) {
+    refine(world, 1, PILL, 3);
+}
+
+fn refine(world: &mut World, days: u32, material: &str, potency: i64) -> u32 {
+    if let Some((code, message)) = retreat_block(world) {
+        crate::util::error_event(world, code, message);
         return 0;
     }
-    let in_combat = crate::systems::player_in_combat(world);
-    if in_combat {
-        crate::util::error_event(world, "in_combat", "战斗之中无法闭关");
-        return 0;
-    }
-    let map_id = world.resource::<CurrentMap>().id.clone();
-    let pos = world.get::<Position>(pe).map(|p| p.0).unwrap_or_default();
-    let env = env_at(world, &map_id, pos);
-    let rate = {
-        let pd = world.resource::<PlayerData>();
-        rate_per_second(&rules, pd, &env, true)
+    let reg = world.resource::<RegistryRes>().0.clone();
+    let pd = world.resource::<PlayerData>();
+    let ready = |pd: &PlayerData| {
+        let c = &pd.cultivation;
+        (c.needs_breakthrough() || (c.realm == Realm::SoulFormation && c.stage == Stage::Peak))
+            && c.points >= threshold_of(reg.cultivation(), c.realm, c.stage) as i64
     };
-    let per_day = rate * 60;
-    let mut days_done = 0u32;
-    let mut exit_reason = "finished".to_string();
-    for _ in 0..days {
-        add_cultivation_points(world, per_day);
-        advance_world_minutes(world, MINUTES_PER_DAY);
-        days_done += 1;
-        let stop = {
-            let pd = world.resource::<PlayerData>();
-            if pd.cultivation.lifespan_death_fired || pd.cultivation.realm == Realm::Ascended {
-                Some(if pd.cultivation.realm == Realm::Ascended {
-                    "ascended"
-                } else {
-                    "lifespan"
-                })
-            } else if pd.cultivation.is_full() && pd.cultivation.needs_breakthrough() {
-                Some("breakthrough_ready")
-            } else {
-                None
-            }
-        };
-        if let Some(reason) = stop {
-            exit_reason = reason.to_string();
+    if ready(pd) {
+        crate::util::error_event(world, "breakthrough_ready", "已至瓶颈，请准备冲关");
+        return 0;
+    }
+    let supply = crate::systems::count_item(pd, material);
+    let name = reg
+        .item(material)
+        .map(|it| it.name.as_str())
+        .unwrap_or(material);
+    if supply == 0 || days == 0 {
+        crate::util::error_event(world, "missing_material", format!("缺少{name}，未消耗时日"));
+        return 0;
+    }
+    let pe = world.resource::<PlayerEntity>().0;
+    let pos = world.get::<Position>(pe).map(|p| p.0).unwrap_or_default();
+    let env = env_at(world, &world.resource::<CurrentMap>().id, pos);
+    let gain = daily_gain(reg.cultivation(), pd, &env, active_tech_rate_bp(world)) * potency;
+    if gain <= 0 {
+        crate::util::error_event(world, "no_gain", "此地无法炼化，未消耗材料");
+        return 0;
+    }
+    // 以实际消耗的天数结算，不预扣整个请求。界面与模拟均以 90 日为单次上限。
+    let limit = days.min(supply).min(90);
+    let mut reason = if limit == days {
+        "finished"
+    } else if supply == limit {
+        "supplies_exhausted"
+    } else {
+        "time_limit"
+    };
+    let mut done = 0;
+    for _ in 0..limit {
+        if !crate::systems::consume_item(&mut world.resource_mut::<PlayerData>(), material, 1) {
+            reason = "supplies_exhausted";
             break;
         }
-    }
-    {
-        let mut pd = world.resource_mut::<PlayerData>();
-        pd.retreat_days = 0;
-        pd.retreat_days_done = 0;
+        advance_world_minutes(world, MINUTES_PER_DAY);
+        done += 1;
+        if world
+            .resource::<PlayerData>()
+            .cultivation
+            .lifespan_death_fired
+        {
+            reason = "lifespan";
+            break;
+        }
+        add_cultivation_points(world, gain);
+        let pd = world.resource::<PlayerData>();
+        if ready(pd) {
+            reason = "breakthrough_ready";
+            break;
+        }
+        if pd.cultivation.realm == Realm::Ascended {
+            reason = "ascended";
+            break;
+        }
     }
     emit(
         world,
         EventKind::RetreatFinished {
-            days_done,
+            days_done: done,
             days_requested: days,
-            reason: exit_reason.clone(),
+            reason: reason.into(),
         },
     );
-    let msg = match exit_reason.as_str() {
-        "breakthrough_ready" => format!("闭关 {days_done} 日，修为圆满，可以冲关。"),
-        "lifespan" => format!("闭关 {days_done} 日，寿元已尽。"),
-        "ascended" => "闭关结束：已登仙境。".to_string(),
-        _ => format!("闭关 {days_done} 日结束。"),
+    let end = match reason {
+        "breakthrough_ready" => "修为圆满，需冲关",
+        "supplies_exhausted" => "药材已尽，提前出关",
+        "lifespan" => "寿元耗尽",
+        "time_limit" => "本次已满九十日",
+        "ascended" => "已登仙境",
+        _ => "功行已毕",
     };
-    let level = if exit_reason == "finished" {
-        "info"
-    } else {
-        "warn"
-    };
-    toast(world, msg, level);
-    days_done
+    toast(
+        world,
+        format!("闭关 {done} 日，消耗{name} ×{done}。{end}。"),
+        "info",
+    );
+    done
 }
 
-/// Per-tick cultivation while meditating (real-time mode).
+/// 整点检查寿元。打坐仅调息、温养功法，不从空闲时间生成修为。
 pub fn sys_cultivate(world: &mut World) {
     let tick = world.resource::<ClockRes>().tick;
-    let pe = world.resource::<PlayerEntity>().0;
-    let meditating = world.resource::<PlayerData>().meditating;
-    if !meditating {
-        return;
-    }
-    let alive = world.get::<Vitals>(pe).map(|v| v.hp > 0).unwrap_or(false);
-    if !alive {
-        return;
-    }
-    let reg = world.resource::<RegistryRes>().0.clone();
-    let rules = reg.cultivation().clone();
-    let map_id = world.resource::<CurrentMap>().id.clone();
-    let pos = world.get::<Position>(pe).map(|p| p.0).unwrap_or_default();
-    let env = env_at(world, &map_id, pos);
-    let rate = {
-        let pd = world.resource::<PlayerData>();
-        rate_per_second(&rules, pd, &env, true)
-    };
-    // rate is thousandths per second; accumulate rate per tick and award every 60.
-    let award = {
-        let mut pd = world.resource_mut::<PlayerData>();
-        pd.cultivation_frac += rate;
-        let whole = pd.cultivation_frac / 60;
-        pd.cultivation_frac %= 60;
-        pd.last_cultivate_tick = tick;
-        whole
-    };
-    if award > 0 {
-        add_cultivation_points(world, award);
-    }
     if tick.is_multiple_of(3600) {
         let pd = world.resource::<PlayerData>();
-        let life = cult_lifespan(&rules, &pd.cultivation);
+        let life = cult_lifespan(
+            world.resource::<RegistryRes>().0.cultivation(),
+            &pd.cultivation,
+        );
         let remaining = life.saturating_sub(pd.cultivation.age_years);
         if remaining <= 1 && !pd.cultivation.lifespan_death_fired {
             emit(

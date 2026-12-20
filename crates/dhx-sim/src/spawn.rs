@@ -60,6 +60,7 @@ pub fn spawn_enemy(
                 phase: 1,
                 summoned,
                 statuses: Vec::new(),
+                mark: None,
             },
         ))
         .id();
@@ -74,20 +75,46 @@ pub fn spawn_map_entities(world: &mut World, map_id: &str) {
     };
     // Static map objects use a reserved id range so they never consume the
     // persistent entity allocator (which would make save/load hashes drift).
+    let cached: Vec<dhx_model::save::NpcStateSave> = world
+        .resource::<NpcStatesCache>()
+        .states
+        .iter()
+        .filter(|((m, _), _)| m == map_id)
+        .map(|(_, s)| s.clone())
+        .collect();
     for (index, n) in map.npcs.iter().enumerate() {
         let id = 1_000_000_000 + index as u64;
+        let saved = cached.iter().find(|s| s.def_id == n.id);
+        let pos = saved.map(|s| s.pos).unwrap_or_else(|| tile_center(n.pos));
+        let current_stop = saved.map(|s| s.current_stop).unwrap_or(0);
+        let wait_until_tick = saved.map(|s| s.wait_until_tick).unwrap_or(0);
+        let activity = saved.map(|s| s.activity.clone()).unwrap_or_else(|| {
+            n.routine
+                .first()
+                .map(|r| r.activity.clone())
+                .unwrap_or_default()
+        });
         world.spawn((
             DomainEntity(id),
-            Position(tile_center(n.pos)),
+            Position(pos),
             Npc {
                 def_id: n.id.clone(),
                 name: n.name.clone(),
                 dialogue: n.dialogue.clone(),
                 sprite: n.sprite.clone(),
+                greeting: n.greeting.clone(),
+                routine: n.routine.clone(),
+                topics: n.topics.clone(),
+                current_stop,
+                wait_until_tick,
+                activity,
             },
         ));
     }
     for (index, it) in map.interactables.iter().enumerate() {
+        if crate::sect::spawn_hostile(world, it.id.as_str(), tile_center(it.pos)) {
+            continue;
+        }
         let id = 1_100_000_000 + index as u64;
         world.spawn((
             DomainEntity(id),
@@ -130,12 +157,37 @@ pub fn despawn_non_player(world: &mut World) {
     }
 }
 
+/// 行程只在切图或快照时复制；当前地图始终以 ECS 位置为准。
+pub(crate) fn active_routes(world: &World) -> Vec<dhx_model::save::NpcStateSave> {
+    let map = &world.resource::<CurrentMap>().id;
+    let Some(mut q) = world.try_query::<(&Position, &Npc)>() else {
+        return Vec::new();
+    };
+    q.iter(world)
+        .map(|(p, n)| dhx_model::save::NpcStateSave {
+            def_id: n.def_id.clone(),
+            map: map.clone(),
+            pos: p.0,
+            current_stop: n.current_stop,
+            wait_until_tick: n.wait_until_tick,
+            activity: n.activity.clone(),
+        })
+        .collect()
+}
+
 /// Teleport the player to `tile` on `map_id`, rebuilding the map entities.
 pub fn travel_to(world: &mut World, map_id: &str, tile: [i32; 2]) -> Result<(), SimError> {
     let registry = world.resource::<RegistryRes>().0.clone();
     let Some(map) = registry.map(map_id) else {
         return Err(SimError::UnknownMap(map_id.to_string()));
     };
+    let rows = active_routes(world);
+    let mut cache = world.resource_mut::<NpcStatesCache>();
+    for row in rows {
+        cache
+            .states
+            .insert((row.map.clone(), row.def_id.clone()), row);
+    }
     despawn_non_player(world);
     {
         let grid = ContentRegistry::map_grid(map);

@@ -14,6 +14,7 @@ pub mod realm;
 pub mod rng;
 pub mod save;
 pub mod view;
+pub mod village;
 
 pub use character::{Attributes, CharacterProfile, Origin, SpiritualRoot};
 pub use command::{Command, CommandEnvelope};

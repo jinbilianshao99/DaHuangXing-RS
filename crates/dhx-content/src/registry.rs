@@ -27,6 +27,7 @@ pub struct LoadReport {
     pub enemies: usize,
     pub quests: usize,
     pub maps: usize,
+    pub recipes: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -45,15 +46,22 @@ pub struct ContentRegistry {
     cultivation: CultivationRules,
     spirit_veins: Vec<dhx_model::SpiritVein>,
     quiet_spots: Vec<QuietSpotDef>,
+    techniques: Vec<TechniqueDef>,
+    technique_idx: HashMap<String, usize>,
+    recipes: Vec<RecipeDef>,
+    recipe_idx: HashMap<String, usize>,
+    proficiency: ProficiencyRules,
 }
 
-const FILES: [&str; 6] = [
+const FILES: [&str; 8] = [
     "skills.toml",
     "items.toml",
     "enemies.toml",
     "quests.toml",
     "maps.toml",
     "cultivation.toml",
+    "techniques.toml",
+    "recipes.toml",
 ];
 
 impl ContentRegistry {
@@ -108,9 +116,32 @@ impl ContentRegistry {
             |f| f.schema_version,
         );
 
+        let recipes: Vec<RecipeDef> = parse_section::<RecipeFile, _, _, _>(
+            "recipes.toml",
+            sources,
+            &mut errors,
+            |f| f.recipes,
+            |f| f.schema_version,
+        );
+
         let mut cultivation_rules = CultivationRules::default();
         let mut spirit_veins: Vec<dhx_model::SpiritVein> = Vec::new();
         let mut quiet_spots: Vec<QuietSpotDef> = Vec::new();
+        let mut techniques: Vec<TechniqueDef> = Vec::new();
+        let mut proficiency = ProficiencyRules::default();
+        if let Some(text) = sources.get("techniques.toml") {
+            match toml::from_str::<TechniqueFile>(text) {
+                Ok(f) => {
+                    check_schema("techniques.toml", f.schema_version, &mut errors);
+                    techniques = f.techniques;
+                    proficiency = f.proficiency;
+                }
+                Err(e) => errors.push(format!("techniques.toml: TOML 解析失败: {e}")),
+            }
+        } else {
+            errors.push("缺少内容文件 techniques.toml".to_string());
+        }
+
         if let Some(text) = sources.get("cultivation.toml") {
             match toml::from_str::<CultivationFile>(text) {
                 Ok(f) => {
@@ -149,6 +180,11 @@ impl ContentRegistry {
             cultivation: cultivation_rules,
             spirit_veins,
             quiet_spots,
+            technique_idx: index_of(&techniques, |s| &s.id),
+            techniques,
+            recipe_idx: index_of(&recipes, |s| &s.id),
+            recipes,
+            proficiency,
         };
         registry.validate_into(&mut errors);
         if errors.is_empty() {
@@ -166,6 +202,7 @@ impl ContentRegistry {
             enemies: self.enemies.len(),
             quests: self.quests.len(),
             maps: self.maps.len(),
+            recipes: self.recipes.len(),
         }
     }
 
@@ -221,6 +258,26 @@ impl ContentRegistry {
         &self.quiet_spots
     }
 
+    pub fn techniques(&self) -> &[TechniqueDef] {
+        &self.techniques
+    }
+
+    pub fn technique(&self, id: &str) -> Option<&TechniqueDef> {
+        self.technique_idx.get(id).map(|i| &self.techniques[*i])
+    }
+
+    pub fn recipes(&self) -> &[RecipeDef] {
+        &self.recipes
+    }
+
+    pub fn recipe(&self, id: &str) -> Option<&RecipeDef> {
+        self.recipe_idx.get(id).map(|i| &self.recipes[*i])
+    }
+
+    pub fn proficiency(&self) -> &ProficiencyRules {
+        &self.proficiency
+    }
+
     fn validate_into(&self, errors: &mut Vec<String>) {
         // ---- uniqueness and namespaces ----
         let mut seen: HashSet<&str> = HashSet::new();
@@ -232,6 +289,8 @@ impl ContentRegistry {
             .chain(self.enemies.iter().map(|d| (d.id.as_str(), "enemy.")))
             .chain(self.quests.iter().map(|d| (d.id.as_str(), "quest.")))
             .chain(self.maps.iter().map(|d| (d.id.as_str(), "map.")))
+            .chain(self.techniques.iter().map(|d| (d.id.as_str(), "tech.")))
+            .chain(self.recipes.iter().map(|d| (d.id.as_str(), "recipe.")))
         {
             if !id.starts_with(prefix) {
                 errors.push(format!("定义 ID `{id}` 必须以 `{prefix}` 开头"));
@@ -300,6 +359,19 @@ impl ContentRegistry {
                         errors.push(format!("技能 {} 遁术参数非法", s.id));
                     }
                 }
+                SkillEffect::Beam { range, width } => {
+                    if *range <= 0 || *range > 20_000 {
+                        errors.push(format!("技能 {} 剑气射程越界", s.id));
+                    }
+                    if *width <= 0 || *width > 5_000 {
+                        errors.push(format!("技能 {} 剑气宽度越界", s.id));
+                    }
+                }
+                SkillEffect::Heal { base, spirit_bp } => {
+                    if *base <= 0 || *base > 100_000 || !(0..=100_000).contains(spirit_bp) {
+                        errors.push(format!("技能 {} 回春参数非法", s.id));
+                    }
+                }
             }
             if let Some(st) = &s.status
                 && (st.chance_bp > 10_000 || st.duration_ticks == 0 || st.damage_per_sec < 0)
@@ -341,6 +413,25 @@ impl ContentRegistry {
                         errors.push(format!("材料 {} 不应带槽位或使用效果", it.id));
                     }
                 }
+                ItemKind::Manual => {
+                    match &it.teaches {
+                        Some(tid) => {
+                            if self.technique(tid).is_none() {
+                                errors.push(format!("秘籍 {} 传授未知功法 {tid}", it.id));
+                            }
+                        }
+                        None => errors.push(format!("秘籍 {} 必须声明 teaches", it.id)),
+                    }
+                    if it.slot.is_some() || it.use_effect.is_some() {
+                        errors.push(format!("秘籍 {} 不应带槽位或使用效果", it.id));
+                    }
+                    if it.max_stack != 1 {
+                        errors.push(format!("秘籍 {} 最大堆叠必须为 1", it.id));
+                    }
+                }
+            }
+            if it.kind != ItemKind::Manual && it.teaches.is_some() {
+                errors.push(format!("非秘籍物品 {} 不应声明 teaches", it.id));
             }
             let b = it.bonuses;
             for (label, v) in [
@@ -365,6 +456,131 @@ impl ContentRegistry {
             {
                 errors.push(format!("消耗品 {} 回灵量必须 > 0", it.id));
             }
+            if let Some(UseEffect::RestoreBoth { hp, mp }) = it.use_effect
+                && (hp <= 0 || mp <= 0)
+            {
+                errors.push(format!("消耗品 {} 双回复量必须 > 0", it.id));
+            }
+        }
+
+        // ---- technique proficiency tuning ----
+        let prof = &self.proficiency;
+        if prof.thresholds[0] != 0
+            || prof.thresholds.windows(2).any(|w| w[0] >= w[1])
+            || prof.thresholds[4] > 10_000_000
+        {
+            errors.push(
+                "techniques.toml: proficiency.thresholds 必须以0开头、严格递增且有界".to_string(),
+            );
+        }
+        for (i, &bp) in prof.passive_bp.iter().enumerate() {
+            if !(10_000..=30_000).contains(&bp) || (i > 0 && bp < prof.passive_bp[i - 1]) {
+                errors.push(format!(
+                    "techniques.toml: proficiency.passive_bp[{i}] 必须≥10000、≤30000且不下降"
+                ));
+            }
+        }
+        for (i, &d) in prof.cost_discount.iter().enumerate() {
+            if !(0..=10).contains(&d) || (i > 0 && d < prof.cost_discount[i - 1]) {
+                errors.push(format!(
+                    "techniques.toml: proficiency.cost_discount[{i}] 必须0..=10且不下降"
+                ));
+            }
+        }
+        if prof.meditation_gain == 0
+            || prof.meditation_gain > 100
+            || prof.cast_gain == 0
+            || prof.cast_gain > 100
+        {
+            errors.push(
+                "techniques.toml: proficiency 每刻/每次获得的熟练点必须在1..=100".to_string(),
+            );
+        }
+
+        // ---- recipes (shared production executor) ----
+        for r in &self.recipes {
+            if r.name.trim().is_empty() {
+                errors.push(format!("配方 {} 缺少名称", r.id));
+            }
+            if r.duration_ticks == 0 || r.duration_ticks > 216_000 {
+                errors.push(format!("配方 {} 工期越界", r.id));
+            }
+            if r.copper > 1_000_000 {
+                errors.push(format!("配方 {} 铜钱成本越界", r.id));
+            }
+            if r.inputs.is_empty() || r.inputs.len() > 8 {
+                errors.push(format!("配方 {} 输入材料数量非法", r.id));
+            }
+            if r.outputs.is_empty() || r.outputs.len() > 4 {
+                errors.push(format!("配方 {} 产出数量非法", r.id));
+            }
+            let mut seen_inputs: HashSet<&str> = HashSet::new();
+            for io in &r.inputs {
+                if io.qty == 0 || io.qty > 999 {
+                    errors.push(format!("配方 {} 材料 {} 数量越界", r.id, io.item));
+                }
+                if !seen_inputs.insert(io.item.as_str()) {
+                    errors.push(format!("配方 {} 重复列出材料 {}", r.id, io.item));
+                }
+                match self.item(&io.item) {
+                    None => errors.push(format!("配方 {} 输入物品 {} 不存在", r.id, io.item)),
+                    Some(def) if !matches!(def.kind, ItemKind::Material | ItemKind::Consumable) => {
+                        errors.push(format!("配方 {} 输入 {} 必须是材料或消耗品", r.id, io.item));
+                    }
+                    Some(_) => {}
+                }
+            }
+            let mut seen_outputs: HashSet<&str> = HashSet::new();
+            for io in &r.outputs {
+                if io.qty == 0 || io.qty > 999 {
+                    errors.push(format!("配方 {} 产物 {} 数量越界", r.id, io.item));
+                }
+                if !seen_outputs.insert(io.item.as_str()) {
+                    errors.push(format!("配方 {} 重复列出产物 {}", r.id, io.item));
+                }
+                match self.item(&io.item) {
+                    None => errors.push(format!("配方 {} 产出物品 {} 不存在", r.id, io.item)),
+                    Some(def)
+                        if !matches!(def.kind, ItemKind::Equipment | ItemKind::Consumable) =>
+                    {
+                        errors.push(format!("配方 {} 产出 {} 必须是装备或消耗品", r.id, io.item));
+                    }
+                    Some(def) if def.kind == ItemKind::Equipment && io.qty != 1 => {
+                        errors.push(format!("配方 {} 装备产物 {} 数量必须为 1", r.id, io.item));
+                    }
+                    Some(_) => {}
+                }
+            }
+        }
+        // Recipe graph must be acyclic: outputs may feed other recipes, never themselves.
+        let n = self.recipes.len();
+        let mut indegree = vec![0usize; n];
+        let mut edges: Vec<Vec<usize>> = vec![Vec::new(); n];
+        for (p, producer) in self.recipes.iter().enumerate() {
+            for (c, consumer) in self.recipes.iter().enumerate() {
+                let linked = producer
+                    .outputs
+                    .iter()
+                    .any(|out| consumer.inputs.iter().any(|input| input.item == out.item));
+                if linked {
+                    edges[p].push(c);
+                    indegree[c] += 1;
+                }
+            }
+        }
+        let mut queue: VecDeque<usize> = (0..n).filter(|i| indegree[*i] == 0).collect();
+        let mut visited = 0usize;
+        while let Some(i) = queue.pop_front() {
+            visited += 1;
+            for &next in &edges[i] {
+                indegree[next] -= 1;
+                if indegree[next] == 0 {
+                    queue.push_back(next);
+                }
+            }
+        }
+        if visited != n {
+            errors.push("recipes.toml: 配方产出与投入形成循环依赖".to_string());
         }
 
         // ---- enemies ----
@@ -453,9 +669,87 @@ impl ContentRegistry {
             }
         }
 
+        // ---- 功法 ----
+        for tech in &self.techniques {
+            if tech.name.trim().is_empty() {
+                errors.push(format!("功法 {} 缺少名称", tech.id));
+            }
+            if !(1..=100_000).contains(&tech.rate_multiplier_bp) {
+                errors.push(format!("功法 {} 速度倍率越界", tech.id));
+            }
+            if tech.required_realm.index() > tech.max_realm.index() {
+                errors.push(format!("功法 {} 的 max_realm 低于 required_realm", tech.id));
+            }
+            if tech.max_realm == dhx_model::Realm::Ascended {
+                errors.push(format!("功法 {} 的 max_realm 非法", tech.id));
+            }
+            let c = &tech.combat;
+            for (label, v) in [
+                ("max_hp", c.max_hp),
+                ("max_mp", c.max_mp),
+                ("attack", c.attack),
+                ("defense", c.defense),
+            ] {
+                if !(0..=10_000).contains(&v) {
+                    errors.push(format!("功法 {} 战斗被动 {label} 越界", tech.id));
+                }
+            }
+            for (label, v) in [
+                ("element_damage_bp", c.element_damage_bp),
+                ("heal_bonus_bp", c.heal_bonus_bp),
+                ("shield_bonus_bp", c.shield_bonus_bp),
+            ] {
+                if !(0..=10_000).contains(&v) {
+                    errors.push(format!("功法 {} 战斗被动 {label} 越界", tech.id));
+                }
+            }
+            if c.element_damage_bp > 0 && tech.requires_element.is_none() {
+                errors.push(format!(
+                    "功法 {} 声明 element_damage_bp 时必须指定 requires_element",
+                    tech.id
+                ));
+            }
+        }
+
+        // 冲关按整点批量结算，禁止异常配置把一次操作放大为无界工作。
+        if !(1..=360).contains(&self.cultivation.breakthrough_days) {
+            errors.push("cultivation.toml: breakthrough_days 必须在 1..=360 日".to_string());
+        }
+        if !(1..=1_000_000).contains(&self.cultivation.base_rate_per_second) {
+            errors.push("cultivation.toml: base_rate_per_second 超出有效范围".to_string());
+        }
+
         // ---- maps ----
         let mut entity_ids: HashSet<u64> = HashSet::new();
+        let mut npc_ids = HashSet::new();
+        let mut interactable_ids = HashSet::new();
+        if let Some(id) = &self.cultivation.breakthrough_material
+            && !self
+                .item(id)
+                .is_some_and(|it| it.kind == ItemKind::Material)
+        {
+            errors.push(format!("cultivation.toml: 冲关材料 {id} 未定义或不是材料"));
+        }
         for m in &self.maps {
+            for it in &m.interactables {
+                if it.id.trim().is_empty() || !interactable_ids.insert(&it.id) {
+                    errors.push(format!("maps.toml: 交互点 id 为空或重复：{}", it.id));
+                }
+                if it.harvest.is_some() != (it.kind == "gather") {
+                    errors.push(format!(
+                        "maps.toml: {} 采集点与 harvest 必须同时定义",
+                        it.id
+                    ));
+                }
+            }
+            for npc in &m.npcs {
+                if npc.id.trim().is_empty() || !npc_ids.insert(&npc.id) {
+                    errors.push(format!(
+                        "maps.toml: {} NPC id 为空或跨地图重复：{}",
+                        m.id, npc.id
+                    ));
+                }
+            }
             self.validate_map(m, errors, &mut entity_ids);
         }
 
@@ -555,6 +849,42 @@ impl ContentRegistry {
             if !walkable(n.pos) {
                 errors.push(format!("{prefix}NPC {} 位置 {:?} 不可通行", n.id, n.pos));
             }
+            let mut topic_ids: HashSet<&str> = HashSet::new();
+            for tp in &n.topics {
+                if !topic_ids.insert(tp.id.as_str()) {
+                    errors.push(format!("{prefix}NPC {} 话题 {} 重复", n.id, tp.id));
+                }
+                if let Some(gi) = &tp.give_item
+                    && self.item(gi).is_none()
+                {
+                    errors.push(format!(
+                        "{prefix}NPC {} 话题 {} 赠予未知物品 {gi}",
+                        n.id, tp.id
+                    ));
+                }
+                if let Some(ri) = &tp.require_item
+                    && self.item(ri).is_none()
+                {
+                    errors.push(format!(
+                        "{prefix}NPC {} 话题 {} 需要未知物品 {ri}",
+                        n.id, tp.id
+                    ));
+                }
+                if tp.give_qty == 0 || tp.require_qty == 0 {
+                    errors.push(format!("{prefix}NPC {} 话题 {} 数量为 0", n.id, tp.id));
+                }
+            }
+            for stop in &n.routine {
+                if !walkable(stop.pos) {
+                    errors.push(format!(
+                        "{prefix}NPC {} 行程点 {:?} 不可通行",
+                        n.id, stop.pos
+                    ));
+                }
+                if stop.duration_secs == 0 || stop.duration_secs > 3600 {
+                    errors.push(format!("{prefix}NPC {} 行程点停留时间非法", n.id));
+                }
+            }
         }
         for it in &m.interactables {
             if !walkable(it.pos) {
@@ -564,8 +894,18 @@ impl ContentRegistry {
                 ));
             }
             match it.kind.as_str() {
-                "bounty_board" => {}
-                "portal" => {
+                "gather" => {
+                    if let Some(h) = &it.harvest
+                        && (!(1..=10080).contains(&h.regrow_minutes)
+                            || !self.item(&h.item).is_some_and(|i| {
+                                i.kind == ItemKind::Material && (1..=i.max_stack).contains(&h.qty)
+                            }))
+                    {
+                        errors.push(format!("{prefix}采集点 {} 产物、数量或再生周期非法", it.id));
+                    }
+                }
+                "bounty_board" | "sign" | "alchemy_furnace" | "forge" => {}
+                "portal" | "door" => {
                     let Some(target) = &it.target_map else {
                         errors.push(format!("{prefix}传送点 {} 缺少 target_map", it.id));
                         continue;
@@ -629,6 +969,11 @@ impl ContentRegistry {
             for n in &m.npcs {
                 if walkable(n.pos) && !reachable(n.pos) {
                     errors.push(format!("{prefix}NPC {} 不可达", n.id));
+                }
+                for stop in &n.routine {
+                    if walkable(stop.pos) && !reachable(stop.pos) {
+                        errors.push(format!("{prefix}NPC {} 行程点 {:?} 不可达", n.id, stop.pos));
+                    }
                 }
             }
             for it in &m.interactables {

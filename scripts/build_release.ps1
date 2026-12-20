@@ -22,13 +22,14 @@ try {
 
     if (-not $SkipLinuxBuild) {
         Write-Host "== building Linux libdhx_godot.so in WSL =="
-        wsl -d Ubuntu-24.04 -- bash -lc "cd /mnt/e/Code/rust/DaHuangXing-RS && cargo build -p dhx-godot --release --locked"
+        wsl.exe -d Ubuntu-24.04 --cd $root -- bash -lc "cargo build -p dhx-godot --release --locked"
         if ($LASTEXITCODE -ne 0) { throw "WSL cargo build failed" }
         Copy-Item (Join-Path $root "target\release\libdhx_godot.so") (Join-Path $root "godot\extensions\bin\libdhx_godot.so") -Force
     }
 
     & $godot --headless --path (Join-Path $root "godot") --import | Out-Null
 
+    if ($LASTEXITCODE -ne 0) { throw "Godot import failed" }
     if (-not $SkipWindowsExport) {
         Write-Host "== exporting Windows =="
         & $godot --headless --path (Join-Path $root "godot") --export-release "Windows Desktop" (Join-Path $root "dist\windows\DaHuangXing-RS.exe")
@@ -40,19 +41,22 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Linux export failed" }
     }
 
+    foreach ($platform in "windows", "linux") {
+        New-Item -ItemType Directory -Force -Path (Join-Path $root "dist/$platform/data") | Out-Null
+    }
     Copy-Item (Join-Path $root "data\*.toml") (Join-Path $root "dist\windows\data") -Force
     Copy-Item (Join-Path $root "data\*.toml") (Join-Path $root "dist\linux\data") -Force
 
+    Write-Host "== exported-build selftests =="
+    $winSelf = & (Join-Path $root "dist\windows\DaHuangXing-RS.exe") --headless -- --selftest 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0 -or $winSelf -notmatch "DHX_SELFTEST_OK") { throw "Windows exported build selftest failed: $winSelf" }
+    Write-Host "  Windows exported selftest OK"
+    $linSelf = wsl.exe -d Ubuntu-24.04 --cd (Join-Path $root "dist/linux") -- bash -lc "chmod +x DaHuangXing-RS.x86_64 && ./DaHuangXing-RS.x86_64 --headless -- --selftest" | Out-String
+    if ($LASTEXITCODE -ne 0 -or $linSelf -notmatch "DHX_SELFTEST_OK") { throw "Linux exported build selftest failed: $linSelf" }
+    Write-Host "  Linux exported selftest OK"
     Write-Host "== packaging installers =="
     python (Join-Path $PSScriptRoot "package_release.py")
     if ($LASTEXITCODE -ne 0) { throw "package_release.py failed" }
 
-    Write-Host "== exported-build selftests =="
-    $winSelf = & (Join-Path $root "dist\windows\DaHuangXing-RS.exe") --headless -- --selftest 2>&1 | Out-String
-    if ($winSelf -notmatch "DHX_SELFTEST_OK") { throw "Windows exported build selftest failed: $winSelf" }
-    Write-Host "  Windows exported selftest OK"
-    $linSelf = wsl -d Ubuntu-24.04 -- bash -lc "cd /mnt/e/Code/rust/DaHuangXing-RS/dist/linux && chmod +x DaHuangXing-RS.x86_64 && ./DaHuangXing-RS.x86_64 --headless -- --selftest" | Out-String
-    if ($linSelf -notmatch "DHX_SELFTEST_OK") { throw "Linux exported build selftest failed: $linSelf" }
-    Write-Host "  Linux exported selftest OK"
     Write-Host "RELEASE ARTIFACTS READY in dist\release"
 } finally { Pop-Location }

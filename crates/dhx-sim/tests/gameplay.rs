@@ -54,19 +54,20 @@ fn new_game_initial_state() {
     assert_eq!(view.player.copper, 80);
     assert_eq!(view.player.karma, 0);
     assert_eq!(view.inventory.len(), 2);
-    assert_eq!(view.skills.len(), 5);
+    assert_eq!(view.skills.len(), 8);
+    assert_eq!(view.player.techniques.len(), 7);
     assert_eq!(view.quests.len(), 1);
     assert_eq!(view.quests[0].state, QuestState::Available);
     assert!(!view.flags.in_combat);
     assert!(!view.flags.boss_alive);
-    // 6 NPCs + 2 interactables in the village
-    assert_eq!(view.entities.iter().filter(|e| e.kind == "npc").count(), 6);
+    // 7 NPCs + 10 interactables (悬赏板、石碑、5 扇门、2 处传送、药圃) in the village
+    assert_eq!(view.entities.iter().filter(|e| e.kind == "npc").count(), 7);
     assert_eq!(
         view.entities
             .iter()
             .filter(|e| e.kind == "interactable")
             .count(),
-        2
+        10
     );
 }
 
@@ -184,8 +185,8 @@ fn death_respawns_in_village_with_copper_loss() {
             break;
         }
         let p = view.player.pos;
-        let tx = 37500;
-        let ty = 14500;
+        let tx = 68500;
+        let ty = 25500;
         let dx = if tx - p.x > 150 {
             1
         } else if tx - p.x < -150 {

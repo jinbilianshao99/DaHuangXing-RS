@@ -6,14 +6,15 @@
 
 use bevy_ecs::prelude::*;
 use dhx_content::types::{
-    EnemyKind, ItemKind, QuestObjective, SkillEffect, StatusApplication, UseEffect,
+    EnemyKind, ItemKind, ProficiencyRules, QuestObjective, RecipeIO, SkillEffect, StationKind,
+    StatusApplication, StatusKind, UseEffect,
 };
 use dhx_model::command::{Command, EquipSlot};
 use dhx_model::event::EventKind;
 use dhx_model::geometry::{Pos, Vec2};
 use dhx_model::ids::EntityId;
 use dhx_model::rng::DetRng;
-use dhx_model::save::{DropSave, ItemInstance, KarmaEntry, QuestState};
+use dhx_model::save::{CraftJobSave, DropSave, ItemInstance, KarmaEntry, QuestState};
 
 use crate::components::*;
 use crate::rules::*;
@@ -43,6 +44,13 @@ pub fn sys_apply_commands(world: &mut World) {
         q.queue.drain(..).collect()
     };
     for env in cmds {
+        if world
+            .resource::<PlayerData>()
+            .cultivation
+            .lifespan_death_fired
+        {
+            break;
+        }
         handle_command(world, &env.payload);
     }
 }
@@ -99,6 +107,7 @@ fn handle_command(world: &mut World, cmd: &Command) {
                 pd.meditating = false;
             }
         }
+        Command::Sect { site, action } => crate::sect::act(world, site, *action),
         Command::Interact => handle_interact(world),
         Command::Pickup { drop } => pickup_drop(world, *drop),
         Command::Equip { item } => equip_item(world, *item),
@@ -116,6 +125,24 @@ fn handle_command(world: &mut World, cmd: &Command) {
                 crate::cultivation::retreat(world, *days);
             }
         }
+        Command::LearnTechnique { item } => learn_technique(world, *item),
+        Command::SetTechnique { technique } => set_technique(world, technique),
+        Command::Talk { npc, topic } => talk_npc(world, npc, topic),
+        Command::InviteMeal { npc } => crate::village::invite(world, npc),
+        Command::RestDay => {
+            if let Some((code, msg)) = crate::cultivation::rest_block(world) {
+                error_event(world, code, msg);
+            } else {
+                crate::cultivation::advance_world_minutes(world, dhx_model::save::MINUTES_PER_DAY);
+                toast(world, "休整一日，草木生长，村庄与分院已结账。", "info");
+            }
+        }
+        Command::RefinePill => {
+            crate::cultivation::refine_pill(world);
+        }
+        Command::StartCraft { recipe } => start_craft(world, recipe),
+        Command::CancelCraft => cancel_craft(world),
+        Command::ClaimCraft => claim_craft(world),
         Command::Meditate { on } => {
             let alive = world
                 .get::<Vitals>(player_entity(world))
@@ -146,6 +173,294 @@ fn handle_command(world: &mut World, cmd: &Command) {
     }
 }
 
+/// 研习功法秘籍：消耗背包中的秘籍物品，习得对应功法。
+fn learn_technique(world: &mut World, item_id: u64) {
+    let reg = world.resource::<RegistryRes>().0.clone();
+    let (item_def, root, realm) = {
+        let pd = world.resource::<PlayerData>();
+        let Some(inst) = pd.inventory.iter().find(|i| i.id == item_id) else {
+            error_event(world, "unknown_item", "背包中没有这件物品");
+            return;
+        };
+        (
+            inst.def_id.clone(),
+            pd.spiritual_root.clone(),
+            pd.cultivation.realm,
+        )
+    };
+    let Some(def) = reg.item(&item_def) else {
+        error_event(world, "unknown_item", "未知物品定义");
+        return;
+    };
+    if def.kind != dhx_content::types::ItemKind::Manual {
+        error_event(world, "not_manual", "这不是功法秘籍");
+        return;
+    }
+    let Some(tid) = def.teaches.clone() else {
+        error_event(world, "not_manual", "秘籍未记载功法");
+        return;
+    };
+    let Some(tdef) = reg.technique(&tid) else {
+        error_event(world, "unknown_technique", "秘籍记载的功法不存在");
+        return;
+    };
+    if realm.index() < tdef.required_realm.index() {
+        error_event(
+            world,
+            "realm_too_low",
+            format!(
+                "境界不足：研习《{}》需要{}境",
+                tdef.name,
+                tdef.required_realm.label_zh()
+            ),
+        );
+        return;
+    }
+    if let Some(el) = tdef.requires_element {
+        let ok = match &root {
+            dhx_model::character::SpiritualRoot::Single { element } => *element == el,
+            dhx_model::character::SpiritualRoot::Dual { first, second } => {
+                *first == el || *second == el
+            }
+            dhx_model::character::SpiritualRoot::Heavenly => true,
+        };
+        if !ok {
+            error_event(
+                world,
+                "wrong_element",
+                format!("灵根不合：修习《{}》需要{}灵根", tdef.name, el.label_zh()),
+            );
+            return;
+        }
+    }
+    let already = world
+        .resource::<PlayerData>()
+        .learned_techniques
+        .iter()
+        .any(|x| x == &tid);
+    if already {
+        error_event(world, "already_learned", format!("已习得《{}》", tdef.name));
+        return;
+    }
+    let first_tech = world.resource::<PlayerData>().learned_techniques.is_empty();
+    {
+        let mut pd = world.resource_mut::<PlayerData>();
+        if let Some(inst) = pd.inventory.iter_mut().find(|i| i.id == item_id) {
+            inst.quantity = inst.quantity.saturating_sub(1);
+        }
+        pd.inventory.retain(|i| i.quantity > 0);
+        pd.learned_techniques.push(tid.clone());
+        if first_tech || pd.active_technique.is_none() {
+            pd.active_technique = Some(tid.clone());
+        }
+    }
+    recompute_player_stats(world);
+    emit(
+        world,
+        EventKind::TechniqueLearned {
+            technique: tid.clone(),
+            name: tdef.name.clone(),
+        },
+    );
+    toast(
+        world,
+        format!(
+            "习得功法《{}》：{}。主修战斗被动：{}。可在行功录炼化灵草或丹药。",
+            tdef.name,
+            tdef.grade.label_zh(),
+            tdef.combat.summary_zh(tdef.requires_element)
+        ),
+        "good",
+    );
+}
+
+/// 切换当前修习的功法。
+fn set_technique(world: &mut World, technique: &str) {
+    let reg = world.resource::<RegistryRes>().0.clone();
+    let Some(tdef) = reg.technique(technique) else {
+        error_event(world, "unknown_technique", "未知功法");
+        return;
+    };
+    let learned = world
+        .resource::<PlayerData>()
+        .learned_techniques
+        .iter()
+        .any(|x| x == technique);
+    if !learned {
+        error_event(world, "not_learned", format!("尚未习得《{}》", tdef.name));
+        return;
+    }
+    world.resource_mut::<PlayerData>().active_technique = Some(technique.to_string());
+    recompute_player_stats(world);
+    emit(
+        world,
+        EventKind::TechniqueSet {
+            technique: technique.to_string(),
+            name: tdef.name.clone(),
+        },
+    );
+    toast(
+        world,
+        format!(
+            "当前主修功法：《{}》｜战斗被动：{}",
+            tdef.name,
+            tdef.combat.summary_zh(tdef.requires_element)
+        ),
+        "info",
+    );
+}
+
+/// 与 NPC 交谈某个话题：处理一次性标记、物品条件与赠礼。
+fn talk_npc(world: &mut World, npc_id: &str, topic_id: &str) {
+    let reg = world.resource::<RegistryRes>().0.clone();
+    let pe = player_entity(world);
+    let ppos = world.get::<Position>(pe).map(|p| p.0).unwrap_or_default();
+    let npc_info = {
+        let mut q = world.query::<(&Position, &Npc)>();
+        q.iter(world)
+            .find(|(p, n)| n.def_id == npc_id && ppos.dist(p.0) <= INTERACT_RADIUS)
+            .map(|(_, n)| (n.name.clone(), n.topics.clone()))
+    };
+    let Some((name, topics)) = npc_info else {
+        error_event(world, "unknown_npc", "附近没有这位村民");
+        return;
+    };
+    let Some(topic) = topics.iter().find(|tp| tp.id == topic_id) else {
+        error_event(world, "unknown_topic", "没有这个话题");
+        return;
+    };
+    let flag = format!("{npc_id}:{topic_id}");
+    let already_done = world
+        .resource::<PlayerData>()
+        .topic_flags
+        .iter()
+        .any(|f| f == &flag);
+    if topic.once && already_done {
+        error_event(world, "topic_done", "这件事已经谈过了");
+        return;
+    }
+    if let Some(req) = &topic.require_item {
+        let owned: u32 = world
+            .resource::<PlayerData>()
+            .inventory
+            .iter()
+            .filter(|i| &i.def_id == req)
+            .map(|i| i.quantity)
+            .sum();
+        if owned < topic.require_qty {
+            let name = reg
+                .item(req)
+                .map(|d| d.name.clone())
+                .unwrap_or_else(|| req.clone());
+            error_event(
+                world,
+                "missing_item",
+                format!("需要 {} ×{}（现有 {}）", name, topic.require_qty, owned),
+            );
+            return;
+        }
+        let mut pd = world.resource_mut::<PlayerData>();
+        let mut left = topic.require_qty;
+        for inst in pd.inventory.iter_mut() {
+            if left == 0 {
+                break;
+            }
+            if &inst.def_id == req {
+                let take = inst.quantity.min(left);
+                inst.quantity -= take;
+                left -= take;
+            }
+        }
+        pd.inventory.retain(|i| i.quantity > 0);
+    }
+    let mut given_ok = true;
+    if let Some(give) = &topic.give_item {
+        let mut pd = world.resource_mut::<PlayerData>();
+        let added = add_item_to_inventory(&mut pd, &reg, give, topic.give_qty);
+        if added < topic.give_qty {
+            given_ok = false;
+        }
+    }
+    if topic.once {
+        world.resource_mut::<PlayerData>().topic_flags.push(flag);
+    }
+    emit(
+        world,
+        EventKind::Dialogue {
+            npc: npc_id.to_string(),
+            name: name.clone(),
+            topic: topic_id.to_string(),
+            text: topic.text.clone(),
+        },
+    );
+    if topic.give_item.is_some() {
+        if given_ok {
+            let gname = topic
+                .give_item
+                .as_deref()
+                .and_then(|g| reg.item(g))
+                .map(|d| d.name.clone())
+                .unwrap_or_default();
+            toast(world, format!("获得 {} ×{}", gname, topic.give_qty), "good");
+        } else {
+            toast(world, "背包已满，未能收下物品。", "warn");
+        }
+    }
+}
+
+/// NPC 自主行动：按路线在各地之间走动，到达后停留做事，再前往下一处。
+pub fn sys_npc_ai(world: &mut World) {
+    let tick = world.resource::<ClockRes>().tick;
+    let mut updates: Vec<(Entity, Pos, usize, u64, String)> = Vec::new();
+    {
+        let mut q = world.query::<(Entity, &Position, &Npc)>();
+        for (e, pos, npc) in q.iter(world) {
+            if npc.routine.is_empty() {
+                continue;
+            }
+            // 停留中：状态不变。
+            if npc.wait_until_tick != 0 && tick < npc.wait_until_tick {
+                continue;
+            }
+            let mut idx = npc.current_stop % npc.routine.len();
+            let mut wait_until = npc.wait_until_tick;
+            if npc.wait_until_tick != 0 && tick >= npc.wait_until_tick {
+                // 上一站停留结束 → 前往下一站。
+                idx = (idx + 1) % npc.routine.len();
+                wait_until = 0;
+            }
+            let stop = &npc.routine[idx];
+            let target = tile_center(stop.pos);
+            if pos.0.dist(target) <= 120 {
+                // 到达 → 停留做事。
+                let until = tick + u64::from(stop.duration_secs) * 60;
+                updates.push((e, target, idx, until, stop.activity.clone()));
+            } else {
+                // 朝目标移动（NPC 不参与碰撞，沿路线点行走）。
+                let delta = pos.0.delta(target);
+                let step = delta.normalized_to(900.min(delta.length() as i32));
+                updates.push((
+                    e,
+                    pos.0.offset(step),
+                    idx,
+                    wait_until,
+                    format!("前往：{}", stop.activity),
+                ));
+            }
+        }
+    }
+    for (e, new_pos, idx, wait_until, activity) in updates {
+        if let Some(mut p) = world.get_mut::<Position>(e) {
+            p.0 = new_pos;
+        }
+        if let Some(mut npc) = world.get_mut::<Npc>(e) {
+            npc.current_stop = idx;
+            npc.wait_until_tick = wait_until;
+            npc.activity = activity;
+        }
+    }
+}
+
 fn breakthrough_block_message(block: &dhx_model::cultivation::AdvanceBlock) -> String {
     use dhx_model::cultivation::AdvanceBlock as B;
     match block {
@@ -153,10 +468,14 @@ fn breakthrough_block_message(block: &dhx_model::cultivation::AdvanceBlock) -> S
         B::NeedsBreakthrough => "当前为小境界，修为圆满后自动精进".to_string(),
         B::NeedsRealm(s) => format!("境界不足：需要 {s}"),
         B::NeedsMaterial(m) => format!("缺少冲关材料：{m}"),
-        B::NeedsPlace => "此地灵气不足以冲关".to_string(),
+        B::NeedsPlace => "此时无法安全冲关，请先远离妖兽并等待收招或异常状态结束".to_string(),
         B::LifespanExhausted => "寿元已尽".to_string(),
         B::Dead => "重伤状态下无法冲关".to_string(),
         B::Ascended => "已超脱凡尘".to_string(),
+        B::NoTechnique => "尚未修习功法，无法冲关".to_string(),
+        B::TechniqueInsufficient(r) => {
+            format!("当前功法不足以突破到{r}境，需寻更高品阶功法")
+        }
     }
 }
 
@@ -165,6 +484,63 @@ pub fn player_in_combat(world: &mut World) -> bool {
     let mut q = world.query::<(&Enemy, &Vitals)>();
     q.iter(world)
         .any(|(en, v)| v.hp > 0 && !en.hidden && en.aggro)
+}
+
+/// 给当前主修功法增加熟练点；仅有效主修可增长，封顶化境门槛，跨档时重算被动并发出事件。
+fn grant_technique_proficiency(world: &mut World, tech_id: &str, amount: u64) {
+    if amount == 0 {
+        return;
+    }
+    let reg = world.resource::<RegistryRes>().0.clone();
+    let rules = reg.proficiency();
+    let Some(tech) = reg.technique(tech_id).cloned() else {
+        return;
+    };
+    let old_points = {
+        let pd = world.resource::<PlayerData>();
+        let valid =
+            active_technique_def(&reg, pd.active_technique.as_deref(), &pd.learned_techniques)
+                .map(|t| t.id == tech_id)
+                .unwrap_or(false);
+        if !valid {
+            return;
+        }
+        pd.technique_proficiency.get(tech_id).copied().unwrap_or(0)
+    };
+    let new_points = old_points.saturating_add(amount).min(rules.cap());
+    if new_points == old_points {
+        return;
+    }
+    let old_rank = mastery_rank(old_points, rules);
+    let new_rank = mastery_rank(new_points, rules);
+    world
+        .resource_mut::<PlayerData>()
+        .technique_proficiency
+        .insert(tech_id.to_string(), new_points);
+    if new_rank > old_rank {
+        recompute_player_stats(world);
+        let label = ProficiencyRules::LABELS[new_rank].to_string();
+        emit(
+            world,
+            EventKind::TechniqueMasteryUp {
+                technique: tech.id.clone(),
+                name: tech.name.clone(),
+                rank: new_rank as u8,
+                label: label.clone(),
+            },
+        );
+        toast(
+            world,
+            format!(
+                "《{}》熟练度提升至{}：被动效果×{}%，匹配神通耗蓝-{}。",
+                tech.name,
+                label,
+                rules.passive_bp[new_rank] / 100,
+                rules.cost_discount[new_rank]
+            ),
+            "good",
+        );
+    }
 }
 
 fn start_cast(world: &mut World, skill_id: &str) {
@@ -201,9 +577,27 @@ fn start_cast(world: &mut World, skill_id: &str) {
             return;
         }
     }
-    if vitals.mp < def.mana_cost {
+    let mana_cost = {
+        let pd = world.resource::<PlayerData>();
+        let discount =
+            active_technique_def(&reg, pd.active_technique.as_deref(), &pd.learned_techniques)
+                .map(|tech| {
+                    let points = pd.technique_proficiency.get(&tech.id).copied().unwrap_or(0);
+                    mastery_cost_discount_for(tech, points, reg.proficiency(), def.element)
+                })
+                .unwrap_or(0);
+        effective_mana_cost(def.mana_cost, discount)
+    };
+    if vitals.mp < mana_cost {
         error_event(world, "insufficient_mana", "灵力不足");
         return;
+    }
+    if matches!(def.effect, SkillEffect::Heal { .. }) {
+        let has_status = !world.resource::<PlayerData>().statuses.is_empty();
+        if vitals.hp >= vitals.max_hp && !has_status {
+            error_event(world, "full_health", "气血充盈，无需回春");
+            return;
+        }
     }
     let aim = {
         let pd = world.resource::<PlayerData>();
@@ -217,7 +611,7 @@ fn start_cast(world: &mut World, skill_id: &str) {
         a.normalized_to(1000)
     };
     if let Some(mut v) = world.get_mut::<Vitals>(pe) {
-        v.mp -= def.mana_cost;
+        v.mp -= mana_cost;
     }
     let windup = u64::from(def.windup_ticks.max(1));
     let recovery = u64::from(def.recovery_ticks);
@@ -383,6 +777,15 @@ fn resolve_cast(world: &mut World, skill_id: &str, aim: Vec2) {
         Some(e) => spiritual_root.affinity_bp(e),
         None => 10_000,
     };
+    let tech_combat = {
+        let pd = world.resource::<PlayerData>();
+        active_technique_def(&reg, pd.active_technique.as_deref(), &pd.learned_techniques)
+            .map(|t| {
+                let points = pd.technique_proficiency.get(&t.id).copied().unwrap_or(0);
+                active_scaled_combat(t, points, reg.proficiency())
+            })
+            .unwrap_or_default()
+    };
 
     match &def.effect {
         SkillEffect::Melee { range, arc_deg } => {
@@ -453,7 +856,13 @@ fn resolve_cast(world: &mut World, skill_id: &str, aim: Vec2) {
             spirit_bp,
             duration_ticks,
         } => {
-            let amount = base + spirit_sense * spirit_bp / 10_000;
+            let raw = base + spirit_sense * spirit_bp / 10_000;
+            let amount = scale_bp(raw, 10_000 + tech_combat.shield_bonus_bp);
+            let amount = if def.element.is_some() {
+                scale_bp(amount, affinity_bp)
+            } else {
+                amount
+            };
             let mut applied = 0;
             if let Some(mut v) = world.get_mut::<Vitals>(pe) {
                 let new_shield = v.shield.max(amount);
@@ -489,6 +898,83 @@ fn resolve_cast(world: &mut World, skill_id: &str, aim: Vec2) {
             });
             pd.facing = aim;
         }
+        SkillEffect::Beam { range, width } => {
+            let (grid, gw, gh) = map_grid(world);
+            let endpoint = beam_endpoint(&grid, gw, gh, pos, aim, *range);
+            let end_dist = pos.dist(endpoint);
+            let mut hits: Vec<(Entity, u64, Pos, i32)> = collect_enemy_targets(world, &reg)
+                .into_iter()
+                .filter(|(_, _, tp, tr)| in_beam(pos, aim, end_dist, *width, *tp, *tr))
+                .collect();
+            hits.sort_by_key(|(_, id, _, _)| *id);
+            emit(
+                world,
+                EventKind::BeamFired {
+                    caster: EntityId::PLAYER.raw(),
+                    skill: skill_id.to_string(),
+                    from: pos,
+                    to: endpoint,
+                    width: *width,
+                    element: def.element.map(|e| e.id().to_string()),
+                },
+            );
+            for (entity, _, _, _) in hits {
+                damage_enemy(
+                    world,
+                    entity,
+                    stats.attack,
+                    def.damage_multiplier_bp,
+                    attack_element,
+                    affinity_bp,
+                    true,
+                    EntityId::PLAYER.raw(),
+                    def.status,
+                );
+            }
+        }
+        SkillEffect::Heal { base, spirit_bp } => {
+            let raw = base + spirit_sense * spirit_bp / 10_000;
+            let raw = scale_bp(raw, 10_000 + tech_combat.heal_bonus_bp);
+            let amount = if def.element.is_some() {
+                scale_bp(raw, affinity_bp)
+            } else {
+                raw
+            };
+            let (healed, cleansed) = {
+                let mut healed = 0;
+                if let Some(mut v) = world.get_mut::<Vitals>(pe) {
+                    let before = v.hp;
+                    v.hp = v.hp.saturating_add(amount).min(v.max_hp);
+                    healed = (v.hp - before).max(0);
+                }
+                let mut pd = world.resource_mut::<PlayerData>();
+                let cleansed = pd.statuses.len();
+                pd.statuses.clear();
+                (healed, cleansed)
+            };
+            if healed > 0 {
+                emit(
+                    world,
+                    EventKind::Heal {
+                        target: EntityId::PLAYER.raw(),
+                        amount: healed,
+                    },
+                );
+            }
+            let mut msg = format!("{}：回复气血 {healed}", def.name);
+            if cleansed > 0 {
+                msg.push_str(&format!("，驱散 {cleansed} 种异常"));
+            }
+            toast(world, msg, "good");
+        }
+    }
+    // v0.7.0：主修功法在施放匹配元素的神通后获得熟练点；被拒绝的施法不会到达这里。
+    let active_id = world.resource::<PlayerData>().active_technique.clone();
+    if let Some(id) = active_id
+        && let Some(tech) = reg.technique(&id)
+        && technique_matches_element(tech, def.element)
+    {
+        grant_technique_proficiency(world, &id, reg.proficiency().cast_gain);
     }
 }
 
@@ -543,6 +1029,15 @@ pub fn sys_enemy_ai(world: &mut World) {
         let mut epos = snap.pos;
         let dist = epos.dist(player_pos);
         let radius = def.radius;
+        let chilled = en
+            .statuses
+            .iter()
+            .any(|s| s.kind == StatusKind::Chill && tick < s.expires_tick);
+        let move_speed = if chilled {
+            scale_bp(def.move_speed, CHILL_SPEED_BP)
+        } else {
+            def.move_speed
+        };
 
         if en.hidden {
             let ambush = i64::from(def.ambush_radius.unwrap_or(0));
@@ -872,8 +1367,8 @@ pub fn sys_enemy_ai(world: &mut World) {
                     }
                     if move_dir.length() > 0 {
                         let delta = Vec2::new(
-                            move_dir.x * def.move_speed / 1000,
-                            move_dir.y * def.move_speed / 1000,
+                            move_dir.x * move_speed / 1000,
+                            move_dir.y * move_speed / 1000,
                         );
                         epos = move_circle(&grid, gw, gh, epos, delta, radius);
                     }
@@ -1093,10 +1588,46 @@ fn damage_enemy(
     let crit_bp = world.get::<CombatStats>(pe).map(|s| s.crit_bp).unwrap_or(0);
     let crit =
         can_crit && DetRng::stream(seed, "crit", tick, eid ^ source_id).chance_bp(crit_bp as u32);
+    let mark_before = world
+        .get::<Enemy>(entity)
+        .and_then(|en| en.mark)
+        .filter(|m| tick < m.expires_tick);
+    let reaction = match (element, mark_before) {
+        (Some(incoming), Some(mark)) => {
+            reaction_between(mark.element, incoming).map(|kind| (mark.element, incoming, kind))
+        }
+        _ => None,
+    };
     let ebp = element_and_affinity_bp(element, Some(def.element), affinity_bp);
-    let dmg = compute_damage(attack, multiplier_bp, ebp, crit, def.defense, false);
+    // 主修功法只增强与其灵根对应的直接元素伤害；相生/相克倍率在其后单独结算。
+    let outgoing_bp = {
+        let pd = world.resource::<PlayerData>();
+        match active_technique_def(&reg, pd.active_technique.as_deref(), &pd.learned_techniques) {
+            Some(tech)
+                if element.is_some()
+                    && tech.requires_element.is_some()
+                    && tech.requires_element == element =>
+            {
+                let points = pd.technique_proficiency.get(&tech.id).copied().unwrap_or(0);
+                let scaled = active_scaled_combat(tech, points, reg.proficiency());
+                10_000 + scaled.element_damage_bp
+            }
+            _ => 10_000,
+        }
+    };
+    let base_dmg = compute_damage(attack, multiplier_bp, ebp, crit, def.defense, false);
+    let tech_dmg = scale_bp(base_dmg, outgoing_bp);
+    let (dmg, bonus_damage) = match reaction {
+        Some((_, _, kind)) => {
+            let boosted = scale_bp(tech_dmg, kind.bonus_bp());
+            (boosted, (boosted - tech_dmg).max(0))
+        }
+        None => (tech_dmg, 0),
+    };
+    let mut target_alive = false;
     if let Some(mut v) = world.get_mut::<Vitals>(entity) {
         v.hp -= dmg;
+        target_alive = v.hp > 0;
     }
     emit(
         world,
@@ -1109,6 +1640,55 @@ fn damage_enemy(
             element: element.map(|e| e.id().to_string()),
         },
     );
+    let mut mana_restored = 0;
+    let mut interrupted = false;
+    if let Some((previous, incoming, kind)) = reaction {
+        match kind {
+            ElementReactionKind::Resonance => {
+                if let Some(mut v) = world.get_mut::<Vitals>(pe) {
+                    let before = v.mp;
+                    v.mp = v.mp.saturating_add(RESONANCE_MANA_GAIN).min(v.max_mp);
+                    mana_restored = (v.mp - before).max(0);
+                }
+            }
+            ElementReactionKind::Overcome => {
+                if target_alive
+                    && def.kind != EnemyKind::Boss
+                    && let Some(mut en) = world.get_mut::<Enemy>(entity)
+                    && matches!(en.state, AiState::Windup | AiState::Charging)
+                {
+                    en.pending = None;
+                    en.state = AiState::Recover;
+                    en.recovery_end_tick = tick + OVERCOME_STAGGER_TICKS;
+                    en.charge_until_tick = tick;
+                    interrupted = true;
+                }
+            }
+        }
+        if target_alive && let Some(mut en) = world.get_mut::<Enemy>(entity) {
+            en.mark = None;
+        }
+        emit(
+            world,
+            EventKind::ElementReaction {
+                target: eid,
+                previous: previous.id().to_string(),
+                incoming: incoming.id().to_string(),
+                reaction: kind.id().to_string(),
+                bonus_damage,
+                mana_restored,
+                interrupted,
+            },
+        );
+    } else if target_alive
+        && let Some(incoming) = element
+        && let Some(mut en) = world.get_mut::<Enemy>(entity)
+    {
+        en.mark = Some(ElementMark {
+            element: incoming,
+            expires_tick: tick + MARK_DURATION_TICKS,
+        });
+    }
     if let Some(st) = status {
         apply_status_to_enemy(world, entity, eid, st, tick);
     }
@@ -1451,7 +2031,12 @@ pub fn sys_deaths(world: &mut World) {
     // Player death -> wounded and carried back to the village.
     let pe = player_entity(world);
     let player_dead = world.get::<Vitals>(pe).map(|v| v.hp <= 0).unwrap_or(false);
-    if player_dead {
+    if player_dead
+        && !world
+            .resource::<PlayerData>()
+            .cultivation
+            .lifespan_death_fired
+    {
         let lost = {
             let mut pd = world.resource_mut::<PlayerData>();
             let lost = pd.copper / 10;
@@ -1666,12 +2251,22 @@ fn pickup_drop(world: &mut World, drop_id: u64) {
 
 pub fn recompute_player_stats(world: &mut World) {
     let reg = world.resource::<RegistryRes>().0.clone();
-    let (attrs, eq, inv) = {
+    let (attrs, eq, inv, combat) = {
         let pd = world.resource::<PlayerData>();
-        (pd.attributes, pd.equipment.clone(), pd.inventory.clone())
+        let active =
+            active_technique_def(&reg, pd.active_technique.as_deref(), &pd.learned_techniques);
+        (
+            pd.attributes,
+            pd.equipment.clone(),
+            pd.inventory.clone(),
+            active.map(|t| {
+                let points = pd.technique_proficiency.get(&t.id).copied().unwrap_or(0);
+                active_scaled_combat(t, points, reg.proficiency())
+            }),
+        )
     };
     let bonus = equipment_bonuses(&reg, &eq, &inv);
-    let (max_hp, max_mp, stats) = derived_stats(attrs, &bonus);
+    let (max_hp, max_mp, stats) = derived_stats_with_technique(attrs, &bonus, combat.as_ref());
     let pe = player_entity(world);
     if let Some(mut v) = world.get_mut::<Vitals>(pe) {
         v.max_hp = max_hp;
@@ -1825,6 +2420,41 @@ fn use_item(world: &mut World, item_id: u64) {
                 error_event(world, "no_effect", "灵力已满，无需服用");
             }
         }
+        UseEffect::RestoreBoth { hp, mp } => {
+            if let Some(mut v) = world.get_mut::<Vitals>(pe)
+                && v.hp > 0
+                && (v.hp < v.max_hp || v.mp < v.max_mp)
+            {
+                let before_hp = v.hp;
+                let before_mp = v.mp;
+                v.hp = (v.hp + hp).min(v.max_hp);
+                v.mp = (v.mp + mp).min(v.max_mp);
+                healed = v.hp - before_hp;
+                mana_gain = v.mp - before_mp;
+                used = true;
+            }
+            if used {
+                if healed > 0 {
+                    emit(
+                        world,
+                        EventKind::Heal {
+                            target: EntityId::PLAYER.raw(),
+                            amount: healed,
+                        },
+                    );
+                }
+                toast(
+                    world,
+                    format!(
+                        "服下{}，回复 {} 点气血、{} 点灵力。",
+                        def.name, healed, mana_gain
+                    ),
+                    "good",
+                );
+            } else {
+                error_event(world, "no_effect", "气血与灵力已满，无需服用");
+            }
+        }
     }
     if !used {
         return;
@@ -1843,6 +2473,307 @@ fn use_item(world: &mut World, item_id: u64) {
             name: def.name.clone(),
         },
     );
+}
+
+// ---------------------------------------------------------------------------
+// 9b. Shared production executor (v0.6.0): alchemy / forging
+// ---------------------------------------------------------------------------
+
+pub(crate) fn count_item(pd: &PlayerData, def_id: &str) -> u32 {
+    pd.inventory
+        .iter()
+        .filter(|i| i.def_id == def_id)
+        .fold(0u32, |acc, i| acc.saturating_add(i.quantity))
+}
+
+pub(crate) fn consume_item(pd: &mut PlayerData, def_id: &str, mut qty: u32) -> bool {
+    if count_item(pd, def_id) < qty {
+        return false;
+    }
+    for inst in pd.inventory.iter_mut().filter(|i| i.def_id == def_id) {
+        let take = inst.quantity.min(qty);
+        inst.quantity -= take;
+        qty -= take;
+        if qty == 0 {
+            break;
+        }
+    }
+    pd.inventory.retain(|i| i.quantity > 0);
+    true
+}
+
+/// 将产物尝试加入试算背包；仅当全部数量都能放下才提交。
+pub(crate) fn try_add_outputs(
+    pd: &mut PlayerData,
+    reg: &dhx_content::ContentRegistry,
+    outputs: &[RecipeIO],
+) -> bool {
+    let mut trial = pd.clone();
+    for io in outputs {
+        if add_item_to_inventory(&mut trial, reg, &io.item, io.qty) != io.qty {
+            return false;
+        }
+    }
+    pd.inventory = trial.inventory;
+    pd.next_item_id = trial.next_item_id;
+    true
+}
+
+fn at_station(world: &mut World, station: StationKind) -> bool {
+    let pe = player_entity(world);
+    let Some(ppos) = world.get::<Position>(pe).map(|p| p.0) else {
+        return false;
+    };
+    let mut q = world.query::<(&Position, &Interactable)>();
+    q.iter(world)
+        .any(|(p, it)| it.kind == station.id() && ppos.dist(p.0) <= INTERACT_RADIUS)
+}
+
+fn start_craft(world: &mut World, recipe_id: &str) {
+    let reg = world.resource::<RegistryRes>().0.clone();
+    let Some(def) = reg.recipe(recipe_id).cloned() else {
+        error_event(world, "unknown_recipe", format!("未知配方：{recipe_id}"));
+        return;
+    };
+    if world.resource::<PlayerData>().craft_job.is_some() {
+        error_event(
+            world,
+            "craft_busy",
+            "已有生产任务，请先等待完工或取消当前任务",
+        );
+        return;
+    }
+    if !at_station(world, def.station) {
+        error_event(
+            world,
+            "not_at_station",
+            format!(
+                "需要到{}附近的{}才能开工",
+                def.station.label_zh(),
+                def.station.label_zh()
+            ),
+        );
+        return;
+    }
+    {
+        let pd = world.resource::<PlayerData>();
+        for io in &def.inputs {
+            let owned = count_item(pd, &io.item);
+            if owned < io.qty {
+                let name = reg
+                    .item(&io.item)
+                    .map(|d| d.name.clone())
+                    .unwrap_or_else(|| io.item.clone());
+                error_event(
+                    world,
+                    "missing_materials",
+                    format!("材料不足：{} 需要 {}，持有 {}", name, io.qty, owned),
+                );
+                return;
+            }
+        }
+        if pd.copper < def.copper {
+            error_event(
+                world,
+                "insufficient_copper",
+                format!(
+                    "铜钱不足：{} 需要 {}，持有 {}",
+                    def.name, def.copper, pd.copper
+                ),
+            );
+            return;
+        }
+    }
+    let tick = tick_of(world);
+    let ready_tick = tick.saturating_add(u64::from(def.duration_ticks));
+    {
+        let mut pd = world.resource_mut::<PlayerData>();
+        for io in &def.inputs {
+            if !consume_item(&mut pd, &io.item, io.qty) {
+                return;
+            }
+        }
+        pd.copper -= def.copper;
+        pd.craft_job = Some(CraftJobSave {
+            recipe_id: def.id.clone(),
+            started_tick: tick,
+            ready_tick,
+            ready: false,
+        });
+    }
+    emit(
+        world,
+        EventKind::CraftStarted {
+            recipe: def.id.clone(),
+            name: def.name.clone(),
+            ready_tick,
+        },
+    );
+    toast(
+        world,
+        format!(
+            "已开工：{}（{}），材料与铜钱已托管。",
+            def.name,
+            def.station.label_zh()
+        ),
+        "info",
+    );
+}
+
+fn cancel_craft(world: &mut World) {
+    let reg = world.resource::<RegistryRes>().0.clone();
+    let Some(job) = world.resource::<PlayerData>().craft_job.clone() else {
+        error_event(world, "no_craft", "当前没有进行中的生产任务");
+        return;
+    };
+    let Some(def) = reg.recipe(&job.recipe_id).cloned() else {
+        error_event(world, "unknown_recipe", "生产任务对应的配方已不存在");
+        return;
+    };
+    if job.ready || tick_of(world) >= job.ready_tick {
+        error_event(
+            world,
+            "craft_already_ready",
+            "成品已完工，不能取消；请领取成品",
+        );
+        return;
+    }
+    let ok = {
+        let mut pd = world.resource_mut::<PlayerData>();
+        let mut trial = pd.clone();
+        let mut refunded = true;
+        for io in &def.inputs {
+            if add_item_to_inventory(&mut trial, &reg, &io.item, io.qty) != io.qty {
+                refunded = false;
+                break;
+            }
+        }
+        if refunded {
+            trial.copper = trial.copper.saturating_add(def.copper);
+            trial.craft_job = None;
+            pd.inventory = trial.inventory;
+            pd.next_item_id = trial.next_item_id;
+            pd.copper = trial.copper;
+            pd.craft_job = None;
+        }
+        refunded
+    };
+    if !ok {
+        error_event(world, "refund_failed", "托管材料无法返还，请清理背包后重试");
+        return;
+    }
+    emit(
+        world,
+        EventKind::CraftCancelled {
+            recipe: def.id.clone(),
+            name: def.name.clone(),
+        },
+    );
+    toast(
+        world,
+        format!("已取消{}，托管材料与铜钱全额返还。", def.name),
+        "info",
+    );
+}
+
+fn claim_craft(world: &mut World) {
+    let reg = world.resource::<RegistryRes>().0.clone();
+    let Some(job) = world.resource::<PlayerData>().craft_job.clone() else {
+        error_event(world, "no_craft", "当前没有可领取的成品");
+        return;
+    };
+    let Some(def) = reg.recipe(&job.recipe_id).cloned() else {
+        error_event(world, "unknown_recipe", "生产任务对应的配方已不存在");
+        return;
+    };
+    if !job.ready {
+        error_event(world, "craft_not_ready", "生产尚未完工，请稍候");
+        return;
+    }
+    if !at_station(world, def.station) {
+        error_event(
+            world,
+            "not_at_station",
+            format!("请回到{}领取成品", def.station.label_zh()),
+        );
+        return;
+    }
+    let delivered = {
+        let mut pd = world.resource_mut::<PlayerData>();
+        if try_add_outputs(&mut pd, &reg, &def.outputs) {
+            pd.craft_job = None;
+            true
+        } else {
+            false
+        }
+    };
+    if !delivered {
+        error_event(
+            world,
+            "inventory_full",
+            "背包已满，成品暂存工位，请清理后再领取",
+        );
+        return;
+    }
+    emit(
+        world,
+        EventKind::CraftClaimed {
+            recipe: def.id.clone(),
+            name: def.name.clone(),
+        },
+    );
+    toast(world, format!("已领取成品：{}", def.name), "good");
+}
+
+/// 固定调度：在修炼之后、时钟推进之前结算到期的唯一托管任务。
+pub fn sys_production(world: &mut World) {
+    let tick = tick_of(world);
+    let Some(job) = world.resource::<PlayerData>().craft_job.clone() else {
+        return;
+    };
+    if job.ready || tick < job.ready_tick {
+        return;
+    }
+    let reg = world.resource::<RegistryRes>().0.clone();
+    let Some(def) = reg.recipe(&job.recipe_id).cloned() else {
+        return;
+    };
+    let delivered = {
+        let mut pd = world.resource_mut::<PlayerData>();
+        if try_add_outputs(&mut pd, &reg, &def.outputs) {
+            pd.craft_job = None;
+            true
+        } else {
+            if let Some(j) = pd.craft_job.as_mut() {
+                j.ready = true;
+            }
+            false
+        }
+    };
+    emit(
+        world,
+        EventKind::CraftCompleted {
+            recipe: def.id.clone(),
+            name: def.name.clone(),
+            delivered,
+        },
+    );
+    if delivered {
+        toast(
+            world,
+            format!("生产完成：{}，成品已收入行囊。", def.name),
+            "good",
+        );
+    } else {
+        toast(
+            world,
+            format!(
+                "{}已完工，但背包已满；成品暂存工位，请清理后领取。",
+                def.name
+            ),
+            "warn",
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1886,7 +2817,9 @@ pub(crate) fn nearest_interactable(world: &mut World) -> Option<NearestInteract>
         for (p, npc, id) in q.iter(world) {
             let d = ppos.dist(p.0);
             if d <= INTERACT_RADIUS && best.as_ref().map(|b| d < b.0).unwrap_or(true) {
-                let text = if npc.dialogue.is_empty() {
+                let text = if !npc.greeting.is_empty() {
+                    npc.greeting.clone()
+                } else if npc.dialogue.is_empty() {
                     "……".to_string()
                 } else {
                     npc.dialogue.join("\n")
@@ -1909,6 +2842,56 @@ pub(crate) fn nearest_interactable(world: &mut World) -> Option<NearestInteract>
     best.map(|(_, item)| item)
 }
 
+fn gather(world: &mut World, site: String) {
+    let reg = world.resource::<RegistryRes>().0.clone();
+    let Some(h) = reg
+        .map(&world.resource::<CurrentMap>().id)
+        .and_then(|m| m.interactables.iter().find(|it| it.id == site))
+        .and_then(|it| it.harvest.as_ref())
+    else {
+        error_event(world, "unknown_site", "这里没有可采集的资源");
+        return;
+    };
+    let now = world.resource::<ClockRes>().world_minute;
+    if let Some(&until) = world.resource::<HarvestTimes>().0.get(&site)
+        && until > now
+    {
+        error_event(
+            world,
+            "regrowing",
+            format!("尚未长成，还需 {} 分钟", until - now),
+        );
+        return;
+    }
+    let output = RecipeIO {
+        item: h.item.clone(),
+        qty: h.qty,
+    };
+    if !try_add_outputs(&mut world.resource_mut::<PlayerData>(), &reg, &[output]) {
+        error_event(world, "inventory_full", "行囊放不下，采集点已保留");
+        return;
+    }
+    let ready_minute = now.saturating_add(u64::from(h.regrow_minutes));
+    world
+        .resource_mut::<HarvestTimes>()
+        .0
+        .insert(site.clone(), ready_minute);
+    let name = reg
+        .item(&h.item)
+        .map(|it| it.name.clone())
+        .unwrap_or_else(|| h.item.clone());
+    emit(
+        world,
+        EventKind::Gathered {
+            site,
+            item: h.item.clone(),
+            name,
+            quantity: h.qty,
+            ready_minute,
+        },
+    );
+}
+
 fn handle_interact(world: &mut World) {
     let Some(NearestInteract {
         target_kind,
@@ -1923,8 +2906,12 @@ fn handle_interact(world: &mut World) {
         error_event(world, "nothing_to_interact", "附近没有可交互的目标");
         return;
     };
+    if kind == "gather" {
+        gather(world, target);
+        return;
+    }
     if target_kind == "interactable"
-        && kind == "portal"
+        && (kind == "portal" || kind == "door")
         && let (Some(map), Some(pos)) = (tmap, tpos)
     {
         if let Err(e) = travel_to(world, &map, pos) {
@@ -2119,15 +3106,29 @@ pub fn sys_meditate(world: &mut World) {
             },
         );
     }
+    // v0.7.0：打坐满1秒同时温养当前主修功法；即使血蓝已满也可积累熟练度。
+    let gain = world
+        .resource::<RegistryRes>()
+        .0
+        .proficiency()
+        .meditation_gain;
+    let active = world.resource::<PlayerData>().active_technique.clone();
+    if let Some(id) = active {
+        grant_technique_proficiency(world, &id, gain);
+    }
 }
 
 pub fn sys_clock(world: &mut World) {
     let mut c = world.resource_mut::<ClockRes>();
     c.tick += 1;
-    c.sub_ticks += 1;
-    if c.sub_ticks >= 60 {
-        c.sub_ticks = 0;
-        c.world_minute += 1;
+    // 闭关只增加整数分钟，普通时钟的余量可以直接从持久化 tick 恢复。
+    if c.tick.is_multiple_of(60)
+        && !world
+            .resource::<PlayerData>()
+            .cultivation
+            .lifespan_death_fired
+    {
+        crate::cultivation::advance_world_minutes(world, 1);
     }
 }
 

@@ -1,70 +1,68 @@
 # 研发路线（ROADMAP）
 
-> 依据设计稿 §15 的 M0–M12 顺序，按 2026-12-19 实际状态标注。状态口径：**已完成 / 已实现待实机复验 / 进行中 / 未开始**。
+> 依据设计稿 §15，按 2026-12-20 实际状态标注。状态口径：**已完成 / 已实现并通过当次验证 / 进行中 / 未开始**。数值与测试证据以源码、[TEST_REPORT.md](TEST_REPORT.md) 为准。
 
 ## 当前状态总览
 
 | 里程碑 | 目标 | 状态 | 说明 |
 |---|---|---|---|
-| M0 | 需求分析、技术选型、工程初始化 | **已完成** | 工程/工具链/内容骨架/桥接探针/素材与许可登记 |
-| M1 | 首个可玩垂直切片（设计稿 §0.1 闭环） | **已实现，验收通过（v0.1.0）** | 见下方 M1 清单与 `docs/ACCEPTANCE.md` |
-| M2 | 战斗扩展（技能组合、五行、≥2 种可玩打法） | 未开始 | 需在 M1 验收后启动 |
-| M3 | 修炼与突破（境界/寿元/突破状态机/闭关） | **已实现并验收（v0.2.0）** | 打坐/闭关/冲关/寿元/静室灵脉；未实现：渡劫心魔（M9）、材料配方（可选规则字段已留）、寿元死亡完整结算 |
-| M4 | 开放世界（Chunk/生成/秘境/世界时间批量推进） | 未开始 | 设计稿 §1.1、§4 |
-| M5 | NPC 自主生态、关系与历史 | 未开始 | 设计稿 §5；M1 仅有静态 NPC 对话 |
-| M6 | 宗门与势力经营 | 未开始 | 设计稿 §6 |
-| M7 | 因果、战争与动态剧情 | 未开始 | 设计稿 §8、§9；M1 仅有功德账本与单悬赏 |
+| M0 | 需求、选型、工程初始化、桥接探针、素材登记 | **已完成** | Cargo 6 crate、Godot 4.7.2 便携版、gdext 0.5.6、许可登记 |
+| M1 | 首个可玩垂直切片 | **已完成（v0.1.0）** | 建角→接榜→战斗→穿戴→首领→领奖→存读档；后续版本持续回归 |
+| M3 | 修炼与突破 | **已完成（v0.2.0）** | 功法门槛在 M4 接入；打坐/闭关/冲关/寿元 |
+| M4（世界与修仙生态） | 功法、村庄扩大、屋舍可入、NPC 日程与话题 | **已完成（v0.3.0）** | 4 门功法、7 位 NPC、7 张地图（5 间室内）；未实现宗门/坊市/天劫 |
+| **M2** | **战斗扩展：技能组件、五行、≥2 种打法** | **已完成（v0.4.0）** | **6 种组件（新增 Beam/Heal）、3 种状态（新增 Chill）、8 式神通覆盖五行；灵印/相生共鸣/相克破招；道法图鉴与八格技能栏；7 项新集成测试与实机验证** |
+| M2+（战斗纵向） | 功法战斗被动、新元素敌人与掉落材料 | **已完成（v0.5.0）** | **四门功法主修被动贯通派生属性/元素伤害/治疗/护盾；赤焰妖狐与玄铁残傀两只可选精英；7 项新集成测试、Godot 断言与窗口回归（详见 TEST_REPORT）** |
+| M2+（功法熟练度） | 五档成长、被动缩放、耗蓝减免 | **已实现并验证（v0.7.0）** | 入门/小成/大成/圆满/化境；打坐+1/匹配主动神通+2；四门独立进度与存读档；Rust mastery5项+rules1项、smoke28、ui50；专属分支/新段数/主动技未做 |
+| M8 生产首切片 | 共享配方执行器、炼丹与炼器 | **已实现并验证（v0.6.0）** | 药铺丹炉/铁匠铺锻炉、5配方、3新物品；托管/计时/取消返还/满包暂存/存读恢复；Rust production 8项与Godot冒烟。动态市场、资源再生、洞府、失败产物等未做 |
+| M4（开放世界） | Chunk、种子生成、秘境、通用世界时间批量推进 | 未开始 | 与上方已完成的“M4 世界与修仙生态”是设计编号复用；当前只有手工地图 |
+| M5 | NPC 自主生态、关系与历史 | 部分完成 | 8 人生计、邀饭与离图结算已实现。待做迁徙、家庭与职业路径 |
+| M6 | 宗门与势力经营 | 部分完成 | 两处分院、外门传功、日结与夺卷已实现。待做晋升、招募、领地与外交 |
+| M7 | 因果、战争与动态剧情 | 未开始 | 当前仅功德/业障账本与单悬赏 |
 | M8 | 经济、交易、生产、洞府、阵法、驭兽 | 未开始 | 设计稿 §7 |
 | M9 | 天劫与飞升结局 | 未开始 | 设计稿 §8 |
-| M10 | 内容与美术（数量目标、国风视觉、音频） | 未开始 | 设计稿 §10、§14；当前为像素风原型占位素材 |
-| M11 | 稳定与性能（10000 NPC、基准、压测） | 未开始 | 设计稿 §11.5 |
-| M12 | 发布（Linux/Windows 包、Web 决策、清单） | 未开始 | 设计稿 §14 |
+| M10 | 内容与美术（数量目标、国风视觉、音频） | 未开始 | 当前为程序化水墨 UI + CC0 像素怪物占位；无音频 |
+| M11 | 稳定与性能（10000 NPC、基准、压测） | 未开始 | 无 bench/压测数据 |
+| M12 | 发布（Linux/Windows 包、Web 决策、清单） | 未开始 | 已有本地打包脚本；公开发布须单独授权，Web 未验证 |
 
-## M0 已完成事项
+## M2（v0.4.0）已完成清单
 
-- 需求：`REQUIREMENTS.md`（按工作区模板补全，含 M1 范围与验收标准）。
-- 工具链：`rust-toolchain.toml`（1.100.1 + rustfmt/clippy）、`Cargo.toml`（workspace，edition 2024，resolver 3）、`Cargo.lock` 已生成。
-- 环境：Godot 4.7.2-stable 便携版下载到 `tools/godot/`（`.gitignore` 忽略）；`godot` crate 0.5.6 + `api-4-7` 编译探针通过；无头加载扩展成功。
-- 桥接契约：`docs/BRIDGE.md` 冻结（14 个方法、命令、视图、事件、地图、存档目录）。
-- 素材：稀疏克隆并导入两包，`docs/ASSETS.md` 登记来源/许可/核实等级/排除清单。
-- 脚本：`scripts/gen_maps.py`（生成并校验两张地图 TOML）、`scripts/sync_data.ps1`、`scripts/build_extension.ps1`、`scripts/check.ps1`、`scripts/run_godot.ps1`。
-
-## M1 已实现清单（代码事实）
-
-| 能力 | 位置 | 状态 |
+| 能力 | 位置 | 验证 |
 |---|---|---|
-| 强类型 ID/几何/五行/境界/角色档案 | `crates/dhx-model` | 已完成，17 项单元测试 |
-| 确定性随机 `DetRng` | `crates/dhx-model/src/rng.rs` | 已完成 |
-| 命令/事件/视图/存档 DTO | `crates/dhx-model/src/{command,event,view,save}.rs` | 已完成 |
-| 内容加载与校验（5 TOML、BFS 可达性、digest） | `crates/dhx-content` | 已完成，4 项测试 |
-| 60Hz 固定 tick、11 个串行系统、命令队列 | `crates/dhx-sim/src/{game,systems,components}.rs` | 已完成 |
-| 移动/碰撞/扇形/弹道/状态/护盾/遁术/暴击 | `crates/dhx-sim/src/{util,rules,systems}.rs` | 已完成 |
-| 4 敌人 AI（近战/远程/突袭/首领三招式+召唤） | `systems.rs::sys_enemy_ai` | 已完成 |
-| 掉落/背包 30 格/装备槽/消耗品/属性派生 | `systems.rs`、`rules.rs`、`view.rs` | 已完成 |
-| 悬赏接取/进度/领奖（幂等、需在悬赏板前） | `systems.rs::{accept_quest,claim_quest,update_quest_progress}` | 已完成 |
-| 功德/业障账本与事件 | `KarmaLog`、`sys_deaths` | 已完成 |
-| 死亡回村（损失 10% 铜钱、半血复活） | `sys_deaths` | 已完成 |
-| 三槽原子存档、两代轮换、校验、回退 | `crates/dhx-save` | 已完成，6 项测试 |
-| 无头验收脚本玩家（真实命令 API） | `crates/dhx-sim/src/bot.rs` | 已完成 |
-| CLI `validate/simulate/replay/inspect-save` | `crates/dhx-cli` | 已完成，9 项测试，`fixtures/m1.replay.json` |
-| GDExtension 桥 `GameSession` | `crates/dhx-godot`、`godot/extensions/dhx.gdextension` | 已完成，`godot/tests/smoke.gd` 0 失败 |
-| Godot 工程与 UI（9 个脚本） | `godot/scripts/*.gd`、`godot/scenes/main.tscn` | 已完成，`ui_smoke.gd` 0 失败 |
-| 实机窗口端到端（真实输入事件+截图） | `godot/tests/e2e_play.gd` | 已完成，见 `docs/TEST_REPORT.md` |
+| `SkillEffect::Beam/Heal`、`StatusKind::Chill` 类型与严格校验 | `crates/dhx-content/src/{types,registry}.rs`、`data/skills.toml` | `dhx-content` 测试（8 技能、五行覆盖、Beam/Heal 匹配） |
+| 直线剑气遇墙截断、半宽+目标半径命中、稳定 id 顺序 | `crates/dhx-sim/src/util.rs::{beam_endpoint,in_beam}`、`systems.rs::resolve_cast` | `util` 单测；`combat_m2::gengjin_beam_pierces_multiple_enemies_and_marks_them` |
+| 回春治疗/亲和/上限/驱散/满血拒绝 | `systems.rs::{start_cast,resolve_cast}` | `combat_m2::rejuvenation_*` 两项 |
+| 寒滞减速与状态显示 | `systems.rs::sys_enemy_ai`、`view.rs` | `combat_m2::xuanbing_applies_chill_and_slows_enemy_chase`（20 tick 位移约 540 而非 840） |
+| 五行灵印、相生共鸣（增伤/回灵）、相克破招（增伤/打断/首领免疫） | `rules.rs::{reaction_between,scale_bp}`、`systems.rs::damage_enemy` | `rules` 单测；`combat_m2` 四项反应/打断测试 |
+| 视图 `mark` 与新事件 `BeamFired/ElementReaction` | `dhx-model/src/{view,event}.rs`、`dhx-sim/src/view.rs`、`dhx-godot` | Godot `smoke.gd`；窗口 E2E 日志 |
+| 八格技能栏、五行徽记、剑虹/灵环/飘字、B 道法图鉴 | `godot/scripts/{skill_slot,hud,world_view,game,panels}.gd` | `ui_smoke.gd`（八格、图鉴八卡、视口内）；窗口 E2E（B 图鉴截图、真实 T/V/X 与连携） |
+| 回放夹具重新生成与 CLI 回归 | `fixtures/m1.replay.json` | `dhx-cli` 9 项通过；`simulate` `reload_verified=true` |
 
-## M2+ 依赖关系（简述）
+## v0.5.0 已完成清单（功法战斗被动与五行异兽）
 
-- M2 依赖 M1 的战斗数值与技能执行器稳定；扩展技能组件（Beam/Summon/Heal/Teleport/Channel）与五行连携。
-- M3 依赖 M1 的世界时钟（`ClockRes.world_minute`）与 `Calendar`；需要 `AdvanceWorld{duration,reason}` 批量推进。
-- M4 依赖 M3 的时间推进与 M1 的地图网格；引入 Chunk、生成器版本、探索位图。
-- M5 依赖 M4 的 LOD/时间推进与稳定实体 ID；引入 Utility AI、关系稀疏图、谣言传播。
-- M6/M7 依赖 M5 的 NPC/宗门成员与账本；战争宏观/战术双层结算。
-- M8 依赖 M6 的市场与物流；生产共享配方执行器。
-- M9 依赖 M3 的境界与 M7 的因果账本（功德/业障）。
-- M10–M12 贯穿各里程碑的内容、性能与发布门禁。
+| 能力 | 位置 | 验证 |
+|---|---|---|
+| `TechniqueCombat` 数据/校验/摘要：四门功法各带被动，非法数值或元素增伤缺元素要求被拒 | `dhx-content/src/{types,registry}.rs`、`data/techniques.toml` | `rules` 单测；`dhx-content/tests/load_data.rs`；`dhx-sim` 编译/全测 |
+| 主修资格、派生属性重算、换修不补血蓝、读档保留与伪造 id 防护 | `rules::{active_technique_def,derived_stats_with_technique}`、`systems::{learn_technique,set_technique,recompute_player_stats}`、`game.rs::from_save` | `combat_builds.rs` 前 5 项；E2E 引气诀/长春功真实切换上限断言 |
+| 直接元素伤害加成先于灵印连携；回春/灵盾加成仅作用于对应技能 | `systems::{damage_enemy,resolve_cast}` | `combat_builds.rs` 四门被动与伤害/治疗/护盾量断言；`combat_m2.rs` 7 项回归 |
+| 火狐/残傀数据、元素克制、掉落与地图支路 | `data/{enemies,items,maps}.toml`、`scripts/gen_maps.py` | 内容加载 25 物品/6 敌/17 林敌；`combat_builds.rs` 火狐受水伤与寒滞、残傀受火伤并留火印 |
+| 行囊被动摘要、道法图鉴异兽提示、程序化新造型 | `panels.gd`、`world_view.gd`、`view.rs`、`TechniqueView.combat_summary` | `smoke.gd`、`ui_smoke.gd`；新造型仅静态代码与运行加载覆盖，未做专项目视/截图验收 |
+| 回放夹具/版本/安装器同步 | `fixtures/m1.replay.json`、Cargo/桥接/导出/NSIS/脚本 | `dhx replay`；全量门禁；本地安装包记录见 RELEASE |
 
-## 风险与开放项
+## v0.5.0 已知缺口 / 后续候选
 
-1. **素材许可**：`dungeon/`（Pixel_Poem）禁止再分发；公开仓库/发行前必须移除或替换（ADR-012）。
-2. **Linux/Web 未验证**：核心 crate 无平台 API，但未做 Linux 构建与 Wasm 探针（设计稿 §11.1 要求 Web 探针在 M0 决定策略，本轮未执行）。
-3. **性能基线缺失**：尚无 bench/压测数据，`docs/TEST_PLAN.md` 已列待补项。
-4. **M1 不含旧档迁移**：仓库无旧版源码/存档，未执行设计稿 §0.2 的 R0–R3。
+- 功法仍只有单主修、固定数值被动；无熟练度、技能树、功法专属主动技、多功法搭配代价；未做大样本数值平衡。
+- 新异兽只有赤焰妖狐/玄铁残傀两种原型，未加新首领或抗性专属机制；新素材暂无炼器/炼丹用途，也未加入悬赏。
+- 未实现 Summon/Teleport/Channel、持续引导、技能熟练度；敌人 AI 仍为有限状态机；主路径与旧敌回归通过自动化验证，新异兽实际手感需人工试玩。
+
+## M2 已知缺口 / 后续候选
+
+- 未实现 Summon/Teleport/Channel、持续引导类 Beam/AreaEffect、更多控制状态与技能熟练度；技能数 8 仍远低于 EA 目标 50。
+- M2 时“功法只作用于修炼、敌人 4 类”的缺口已在 v0.5.0 部分填补（主修被动 + 2 新精英），完整技能树/新首领仍未实现。
+- 五行连携初值（5s 灵印、+20%/+15%、回灵 5、失衡 0.8s、减速 35%）未经大规模数值平衡模拟。
+- 瞬时战斗状态不入存档；读档后冷却/灵印/寒滞清空为既有边界。
+
+## 后续依赖关系（简述）
+
+- 开放世界 M4 依赖通用 `AdvanceWorld{duration,reason}` 到期事件模型，而不仅是闭关按日结算。
+- M5 依赖稳定 NPC 状态、离图缓存与时间推进；M6/M7 依赖 NPC/宗门成员与账本；M8 依赖市场/生产；M9 依赖境界与因果账本。
+- M10–M12 贯穿内容、性能与发布门禁；任何新增第三方素材须先核实许可并登记 [ASSETS.md](ASSETS.md)。

@@ -14,6 +14,9 @@ const SKILL_Q := "skill.sword.qingyuan"
 const SKILL_E := "skill.fire.fireball"
 const SKILL_R := "skill.support.spirit_shield"
 const SKILL_F := "skill.movement.dun"
+const SKILL_T := "skill.metal.gengjin"
+const SKILL_V := "skill.water.xuanbing"
+const SKILL_X := "skill.wood.rejuvenation"
 
 const SUB_PER_PX := 1000.0 / 32.0
 const AIM_RESEND := 0.08
@@ -46,11 +49,20 @@ var _last_revision := -1
 var _last_map := ""
 var _settlement_opened := false
 var _retreating := false
+## 最近一次 NPC 话题回应文本（用于面板刷新后重新显示）。
+var _last_dialogue := ""
 ## 最近一次鼠标位置（来自 InputEventMouseMotion.position），瞄准与准星都基于它，
 ## 不依赖 Viewport 缓存的鼠标位置，输入事件注入与真实鼠标行为一致。
 var _mouse_pos := Vector2(640.0, 360.0)
 ## 最近 20 条来自模拟的 error 事件（诊断用，E2E 会读取）。
 var error_log: Array[String] = []
+## M2：本次会话真实发生过的剑气与五行连携记录（只由模拟事件写入，供诊断/实机验收）。
+var beam_log: Array[String] = []
+var reaction_log: Array[String] = []
+## 本次会话真实施放成功的神通 id（由权威 skill_cast 事件写入）。
+var cast_log: Array[String] = []
+var production_log: Array[String] = []
+var mastery_log: Array[String] = []
 
 func setup(p_session: GameSession, initial_view: Dictionary) -> void:
 	session = p_session
@@ -118,7 +130,17 @@ func _connect_panels() -> void:
 	_panels.use_item.connect(_on_use_item)
 	_panels.meditate_requested.connect(_on_meditate_pressed)
 	_panels.retreat_requested.connect(_on_retreat_pressed)
+	_panels.sect_requested.connect(_on_sect)
+	_panels.rest_day_requested.connect(_on_rest_day)
+	_panels.refine_pill_requested.connect(_on_refine_pill)
 	_panels.breakthrough_requested.connect(_on_breakthrough_pressed)
+	_panels.talk_requested.connect(_on_talk_requested)
+	_panels.invite_meal_requested.connect(_on_invite_meal)
+	_panels.learn_technique_requested.connect(_on_learn_technique_requested)
+	_panels.set_technique_requested.connect(_on_set_technique_requested)
+	_panels.start_craft_requested.connect(_on_start_craft_requested)
+	_panels.cancel_craft_requested.connect(_on_cancel_craft_requested)
+	_panels.claim_craft_requested.connect(_on_claim_craft_requested)
 	_panels.resume_requested.connect(_on_resume_requested)
 	_panels.return_to_menu_requested.connect(_on_return_to_menu)
 	_panels.quit_requested.connect(_on_quit)
@@ -167,10 +189,75 @@ func _on_load_requested(slot: int) -> void:
 	else:
 		show_toast("已读取槽位 %d 的存档。" % slot, "good")
 
+func _find_npc_view(npc_id: String) -> Dictionary:
+	var npcs: Array = view.get("npcs", [])
+	for n in npcs:
+		if n is Dictionary and str((n as Dictionary).get("def_id", "")) == npc_id:
+			return n
+	return {}
+
+func _on_invite_meal(npc_id: String) -> void:
+	_submit({"type": "invite_meal", "npc": npc_id})
+	_after_panel_action("")
+	if _panels.current_kind() == "journal":
+		_panels.open_journal(npc_id)
+
+func _on_talk_requested(npc_id: String, topic_id: String) -> void:
+	_last_dialogue = ""
+	_submit({"type": "talk", "npc": npc_id, "topic": topic_id})
+	_after_panel_action("")
+	if _panels.is_open() and _panels.current_kind() == "npc":
+		var npc := _find_npc_view(npc_id)
+		if not npc.is_empty():
+			_panels.open_npc(npc)
+			if _last_dialogue != "":
+				_panels.notify_dialogue(_last_dialogue)
+
+func _on_learn_technique_requested(item_id: int) -> void:
+	_submit({"type": "learn_technique", "item": item_id})
+	_after_panel_action("")
+	if _panels.is_open() and _panels.current_kind() == "inventory":
+		_panels.open_inventory(view)
+
+func _on_set_technique_requested(tech_id: String) -> void:
+	_submit({"type": "set_technique", "technique": tech_id})
+	_after_panel_action("")
+	if _panels.is_open() and _panels.current_kind() == "inventory":
+		_panels.open_inventory(view)
+
+func _on_start_craft_requested(recipe_id: String) -> void:
+	_submit({"type": "start_craft", "recipe": recipe_id})
+	_after_panel_action("")
+
+func _on_cancel_craft_requested() -> void:
+	_submit({"type": "cancel_craft"})
+	_after_panel_action("")
+
+func _on_claim_craft_requested() -> void:
+	_submit({"type": "claim_craft"})
+	_after_panel_action("")
+
 func _on_meditate_pressed(on: bool) -> void:
 	_meditating = on
+	_panels.close()
 	_submit({"type": "meditate", "on": on})
 	_after_panel_action("已开始打坐。" if on else "已停止打坐。")
+
+func _on_sect(site: String, action: String) -> void:
+	_submit({"type":"sect","site":site,"action":action})
+	_after_panel_action("")
+	if action == "attack":
+		_panels.close()
+	else:
+		_panels.open_sect(site)
+
+func _on_rest_day() -> void:
+	_submit({"type":"rest_day"})
+	_after_panel_action("")
+
+func _on_refine_pill() -> void:
+	_submit({"type": "refine_pill"})
+	_after_panel_action("")
 
 func _on_retreat_pressed(days: int) -> void:
 	_retreating = true
@@ -190,6 +277,8 @@ func _after_panel_action(_msg: String) -> void:
 	_pump()
 	if _panels.is_open() and _panels.current_kind() == "cultivate":
 		_panels.open_cultivate(view)
+	if _panels.is_open() and _panels.current_kind() == "production":
+		_panels.open_production(view)
 
 func _on_accept_quest(quest_id: String) -> void:
 	_submit({"type": "accept_quest", "quest": quest_id})
@@ -288,10 +377,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				_toggle_panel("inventory")
 			KEY_M:
 				_toggle_panel("quests")
+			KEY_N:
+				_toggle_panel("journal")
 			KEY_K:
 				_toggle_panel("save")
 			KEY_C:
 				_toggle_panel("cultivate")
+			KEY_B:
+				_toggle_panel("codex")
 			KEY_Z:
 				_toggle_meditate()
 			KEY_G:
@@ -305,6 +398,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				_cast_skill(SKILL_R)
 			KEY_F, KEY_SPACE:
 				_cast_skill(SKILL_F)
+			KEY_T:
+				_cast_skill(SKILL_T)
+			KEY_V:
+				_cast_skill(SKILL_V)
+			KEY_X:
+				_cast_skill(SKILL_X)
 			_:
 				return
 		get_viewport().set_input_as_handled()
@@ -346,10 +445,14 @@ func _toggle_panel(kind: String) -> void:
 			_panels.open_inventory(view)
 		"quests":
 			_panels.open_quests(view)
+		"journal":
+			_panels.open_journal()
 		"save":
 			_panels.open_save()
 		"cultivate":
 			_panels.open_cultivate(view)
+		"codex":
+			_panels.open_codex(view)
 
 func _toggle_meditate() -> void:
 	if not _world_input_allowed():
@@ -409,6 +512,10 @@ func _apply_view(v: Dictionary, force: bool = false) -> void:
 func _handle_event(ev: Dictionary) -> void:
 	var kind := str(ev.get("kind", ""))
 	match kind:
+		"skill_cast":
+			cast_log.append(str(ev.get("skill", "")))
+			if cast_log.size() > 200:
+				cast_log.pop_front()
 		"damage":
 			_ev_damage(ev)
 		"heal":
@@ -424,6 +531,8 @@ func _handle_event(ev: Dictionary) -> void:
 				show_toast("首领伏诛：%s" % nm, "good")
 			else:
 				show_toast("击败 %s" % nm, "good")
+		"gathered":
+			show_toast("采得%s ×%d，已收入行囊。" % [str(ev.get("name", "")), int(ev.get("quantity", 0))], "good")
 		"loot_dropped":
 			show_toast("掉落：%s ×%d" % [str(ev.get("name", "")), int(ev.get("quantity", 1))], "info")
 		"copper_gained":
@@ -442,6 +551,10 @@ func _handle_event(ev: Dictionary) -> void:
 			show_toast("黑风狼王狂暴了！注意蓄力扑击与震地预警。", "warn")
 		"telegraph":
 			_ev_telegraph(ev)
+		"beam_fired":
+			_ev_beam(ev)
+		"element_reaction":
+			_ev_reaction(ev)
 		"quest_accepted":
 			show_toast("接取悬赏：%s" % str(ev.get("name", "")), "good")
 		"quest_completed":
@@ -457,7 +570,13 @@ func _handle_event(ev: Dictionary) -> void:
 		"map_changed":
 			_world.reset_transients()
 		"player_died":
-			show_toast("你重伤昏迷，被村民抬回了石灯渡。", "warn")
+			if str(ev.get("reason", "")) == "寿元耗尽":
+				_panels.close()
+				show_toast("寿元已尽，可按 K 读取旧档。", "warn")
+			else:
+				show_toast("你重伤昏迷，被村民抬回了石灯渡。", "warn")
+		"meal_shared":
+			show_toast("请%s吃饭，花费 %d 铜，好感升至 %d。" % [str(ev.get("name", "")), int(ev.get("cost", 0)), int(ev.get("favor", 0))], "good")
 		"player_respawned":
 			_world.reset_transients()
 		"realm_advanced":
@@ -479,12 +598,33 @@ func _handle_event(ev: Dictionary) -> void:
 				show_toast("闭关 %d / %d 日结束。" % [done, asked], "info")
 		"lifespan_warning":
 			show_toast("寿元将尽：仅余 %d 年，速寻突破之法！" % int(ev.get("remaining_years", 0)), "warn")
+		"dialogue":
+			_last_dialogue = str(ev.get("text", ""))
+			show_toast("%s：%s" % [str(ev.get("name", "")), _last_dialogue], "info")
+		"technique_learned":
+			show_toast("习得功法《%s》！" % str(ev.get("name", "")), "good")
+		"technique_set":
+			show_toast("当前主修功法：《%s》" % str(ev.get("name", "")), "info")
+		"technique_mastery_up":
+			mastery_log.append("%s:%s" % [str(ev.get("technique", "")), str(ev.get("label", ""))])
+			if mastery_log.size() > 40:
+				mastery_log = mastery_log.slice(mastery_log.size() - 40)
+		"craft_started":
+			production_log.append("started:%s" % str(ev.get("recipe", "")))
+		"craft_completed":
+			production_log.append("completed:%s:%s" % [str(ev.get("recipe", "")), "delivered" if bool(ev.get("delivered", false)) else "held"])
+		"craft_claimed":
+			production_log.append("claimed:%s" % str(ev.get("recipe", "")))
+		"craft_cancelled":
+			production_log.append("cancelled:%s" % str(ev.get("recipe", "")))
 		"toast":
 			show_toast(str(ev.get("text", "")), str(ev.get("level", "info")))
 		"error":
 			_ev_error(ev)
 		_:
 			pass
+	if production_log.size() > 80:
+		production_log = production_log.slice(production_log.size() - 80)
 
 func _ev_damage(ev: Dictionary) -> void:
 	var target := int(ev.get("target", 0))
@@ -516,6 +656,46 @@ func _ev_telegraph(ev: Dictionary) -> void:
 	else:
 		_world.add_warn_ping(pos_px, radius_px, shape)
 
+func _ev_beam(ev: Dictionary) -> void:
+	var from_px := _px_of(ev.get("from", {}))
+	var to_px := _px_of(ev.get("to", {}))
+	var width_px := float(int(ev.get("width", 420))) / SUB_PER_PX * 2.0
+	var el := str(ev.get("element", ""))
+	beam_log.append(el)
+	var col := DhxTheme.element_color(el) if el != "" else Color(0.95, 0.88, 0.62)
+	_world.add_beam(from_px, to_px, width_px, col)
+
+func _ev_reaction(ev: Dictionary) -> void:
+	var target := int(ev.get("target", 0))
+	var pos_px := _entity_pos_px(target)
+	var prev_el := str(ev.get("previous", ""))
+	var inc_el := str(ev.get("incoming", ""))
+	var reaction := str(ev.get("reaction", ""))
+	var bonus := int(ev.get("bonus_damage", 0))
+	var mana := int(ev.get("mana_restored", 0))
+	var interrupted := bool(ev.get("interrupted", false))
+	var inc_col := DhxTheme.element_color(inc_el)
+	var prev_label := DhxTheme.element_label(prev_el)
+	var inc_label := DhxTheme.element_label(inc_el)
+	reaction_log.append("%s:%s>%s" % [reaction, prev_el, inc_el])
+	if reaction_log.size() > 40:
+		reaction_log.pop_front()
+	if reaction == "resonance":
+		var text := "%s生%s · 共鸣  +%d" % [prev_label, inc_label, bonus]
+		if mana > 0:
+			text += "  回灵+%d" % mana
+		_world.add_reaction(pos_px, 46.0, Color(0.90, 0.82, 0.48), "相生 · 共鸣")
+		_world.add_floater(pos_px + Vector2(0.0, -34.0), text, inc_col.lightened(0.28), true)
+		show_toast("%s生%s · 相生共鸣：额外伤害 %d，回灵 %d。" % [prev_label, inc_label, bonus, mana], "good")
+	elif reaction == "overcome":
+		var tag := "破招 · 失衡" if interrupted else "破招"
+		_world.add_reaction(pos_px, 52.0, Color(0.96, 0.62, 0.34), "相克 · " + tag)
+		_world.add_floater(pos_px + Vector2(0.0, -34.0), "%s克%s · %s  +%d" % [inc_label, prev_label, tag, bonus], inc_col.lightened(0.28), true)
+		if interrupted:
+			show_toast("%s克%s · 相克破招：额外伤害 %d，打断前摇并使敌人失衡！" % [inc_label, prev_label, bonus], "good")
+		else:
+			show_toast("%s克%s · 相克破招：额外伤害 %d（首领免疫打断）。" % [inc_label, prev_label, bonus], "info")
+
 func _ev_quest_claimed(ev: Dictionary) -> void:
 	var name := str(ev.get("name", ""))
 	var reward := str(ev.get("reward", ""))
@@ -535,9 +715,24 @@ func _ev_interacted(ev: Dictionary) -> void:
 		_suppress_world_input()
 		_panels.open_quests(view)
 	elif target_kind == "npc":
-		var title := _entity_name(str(ev.get("target", "")), "对话")
+		var npc_id := str(ev.get("target", ""))
 		_suppress_world_input()
-		_panels.open_dialogue(title, str(ev.get("text", "……")))
+		var npc := _find_npc_view(npc_id)
+		if npc.is_empty():
+			_panels.open_dialogue(_entity_name(npc_id, "对话"), str(ev.get("text", "……")))
+		else:
+			_last_dialogue = ""
+			_panels.open_npc(npc)
+	elif target_kind == "sign":
+		_suppress_world_input()
+		var site := str(ev.get("target", ""))
+		if site.begins_with("sect.") or site == "stele.wuting":
+			_panels.open_sect(site)
+			return
+		_panels.open_dialogue(_entity_name(str(ev.get("target", "")), "石碑"), str(ev.get("text", "")))
+	elif target_kind == "alchemy_furnace" or target_kind == "forge":
+		_suppress_world_input()
+		_panels.open_production(view)
 
 func _ev_error(ev: Dictionary) -> void:
 	var code := str(ev.get("code", ""))
@@ -549,6 +744,8 @@ func _ev_error(ev: Dictionary) -> void:
 		return
 	if _panels.is_open() and _panels.current_kind() == "cultivate":
 		_panels.notify_cultivation(msg, false)
+	if _panels.is_open() and _panels.current_kind() == "production":
+		_panels.notify_production(msg, false)
 	show_toast(msg, "warn")
 
 func _ev_error_debug() -> String:

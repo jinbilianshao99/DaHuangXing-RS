@@ -4,7 +4,7 @@ extends Control
 const DhxTheme = preload("res://scripts/theme.gd")
 const SkillSlot = preload("res://scripts/skill_slot.gd")
 
-const SKILL_COUNT := 5
+const SKILL_COUNT := 8
 
 var _name_label: Label
 var _realm_label: Label
@@ -69,9 +69,11 @@ func _build() -> void:
 	DhxTheme.place_top_center(_toast_box, 168.0, 620.0, 0.0)
 	add_child(_toast_box)
 
-	var hint := DhxTheme.label("I 行囊 · M 悬赏 · K 存读档 · Esc 暂停 · Z 打坐", 13, Color(0.75, 0.70, 0.60, 0.75))
+	var hint := DhxTheme.label("C 行功   N 观人   I 行囊\nB 道法   M 悬赏   K 存档\nG 互动   Z 调息   Esc 暂停", 13, DhxTheme.PAPER)
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	DhxTheme.place_bottom_left(hint, 18.0, 14.0, 380.0, 20.0)
+	hint.add_theme_color_override("font_outline_color", Color(0.04, 0.07, 0.06, 0.95))
+	hint.add_theme_constant_override("outline_size", 4)
+	DhxTheme.place_bottom_left(hint, 18.0, 20.0, 178.0, 66.0)
 	add_child(hint)
 
 func _build_status_panel() -> void:
@@ -207,22 +209,28 @@ func _build_boss_panel() -> void:
 
 func _build_skill_bar() -> void:
 	var panel := DhxTheme.panel("HudPanel")
+	panel.name = "SkillBar"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	DhxTheme.place_bottom_center(panel, 14.0, 640.0, 0.0)
+	DhxTheme.place_bottom_center(panel, 12.0, 880.0, 0.0)
 	add_child(panel)
-	var box := DhxTheme.hbox(8)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	panel.add_child(box)
+	var grid := GridContainer.new()
+	grid.name = "SkillGrid"
+	grid.columns = 8
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	panel.add_child(grid)
 	for i in SKILL_COUNT:
 		var slot = SkillSlot.new()
+		slot.name = "SkillSlot%d" % i
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		box.add_child(slot)
+		grid.add_child(slot)
 		_skill_slots.append(slot)
 
 func _build_prompt() -> void:
 	_prompt_panel = DhxTheme.panel("HudPanel")
 	_prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	DhxTheme.place_bottom_center(_prompt_panel, 144.0, 480.0, 0.0)
+	DhxTheme.place_bottom_center(_prompt_panel, 130.0, 440.0, 0.0)
 	_prompt_panel.visible = false
 	add_child(_prompt_panel)
 	_prompt_label = DhxTheme.label("", 17, DhxTheme.PAPER)
@@ -245,7 +253,7 @@ func _build_death_panel() -> void:
 	_death_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_death_panel.visible = false
 	add_child(_death_panel)
-	var lbl := DhxTheme.label("身死道消 · 正在归返石灯渡……", 26, DhxTheme.CINNABAR)
+	var lbl := DhxTheme.label("寿元已尽 · 按 K 读档或 Esc 返回菜单", 23, DhxTheme.CINNABAR)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_death_panel.add_child(lbl)
 
@@ -297,9 +305,13 @@ func update_view(v: Dictionary) -> void:
 	var cult: Dictionary = player.get("cultivation", {})
 	if not cult.is_empty():
 		var cpct := float(int(cult.get("progress_bp", 0))) / 100.0
-		var txt := "修为 %s %.1f%%" % [str(cult.get("label", "")), cpct]
-		if bool(cult.get("is_full", false)) and bool(cult.get("needs_breakthrough", false)):
-			txt += "·可冲关(C)"
+		var txt := ""
+		if not bool(cult.get("has_technique", false)):
+			txt = "未修习功法（向村长请教或研习秘籍）"
+		else:
+			txt = "修为 %s %.1f%%·主修《%s》" % [str(cult.get("label", "")), cpct, str(cult.get("technique_name", ""))]
+			if bool(cult.get("is_full", false)) and bool(cult.get("needs_breakthrough", false)):
+				txt += "·可冲关(C)" if cult.get("can_breakthrough", false) else "·瓶颈(C)"
 		st_parts.append(txt)
 	if bool(player.get("meditating", false)):
 		st_parts.append("打坐中")

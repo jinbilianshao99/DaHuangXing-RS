@@ -1,5 +1,7 @@
 //! Persistent save DTOs. `SaveData` is the payload written into a slot generation.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::character::{Attributes, CharacterProfile, Origin, SpiritualRoot};
@@ -8,7 +10,7 @@ use crate::geometry::{Pos, Vec2};
 use crate::realm::Realm;
 
 /// Current save payload schema. Bumped only with an explicit migration.
-pub const SAVE_SCHEMA_VERSION: u32 = 2;
+pub const SAVE_SCHEMA_VERSION: u32 = 3;
 
 /// Calendar derived from world minutes: 12 months × 30 days, 24 hours, 60 minutes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -133,6 +135,32 @@ pub struct PlayerSave {
     /// Spirit stones: 下品/中品/上品/极品灵石 counts (added in schema 2).
     #[serde(default)]
     pub spirit_stones: [u32; 4],
+    /// 已习得的功法 id（schema 3）。
+    #[serde(default)]
+    pub learned_techniques: Vec<String>,
+    /// 当前修习的功法 id（schema 3）。
+    #[serde(default)]
+    pub active_technique: Option<String>,
+    /// 已触发过的 NPC 一次性话题（"npc_id:topic_id"，schema 3）。
+    #[serde(default)]
+    pub topic_flags: Vec<String>,
+    /// v0.6.0：当前唯一的生产托管任务（缺省无任务）。
+    #[serde(default)]
+    pub craft_job: Option<CraftJobSave>,
+    /// v0.7.0：各功法累计熟练点（只保存已习得的有效 id；缺省为空）。
+    #[serde(default)]
+    pub technique_proficiency: BTreeMap<String, u64>,
+}
+
+/// 已托管材料与铜钱的进行中/待领取生产任务。产物不预先生成，完工时才结算。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CraftJobSave {
+    pub recipe_id: String,
+    pub started_tick: u64,
+    pub ready_tick: u64,
+    /// true 表示已到工期且已发完成事件，但因背包不足尚未交付产物。
+    #[serde(default)]
+    pub ready: bool,
 }
 
 impl PlayerSave {
@@ -201,6 +229,27 @@ pub struct SaveData {
     pub next_entity_id: u64,
     pub next_event_id: u64,
     pub karma_ledger: Vec<KarmaEntry>,
+    /// NPC 世界状态（位置/当前行程点/停留截止/活动，schema 3）。
+    #[serde(default)]
+    pub npcs: Vec<NpcStateSave>,
+    /// 同内容的旧卷缺少本字段，首次读取时从当前世界时刻建立村账。
+    #[serde(default)]
+    pub village: Option<crate::village::VillageSave>,
+    /// 仅保存尚未再生的采集点及世界分钟截止时间。
+    #[serde(default)]
+    pub harvest_until: BTreeMap<String, u64>,
+    #[serde(default)]
+    pub sects: SectLedger,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct NpcStateSave {
+    pub def_id: String,
+    pub map: String,
+    pub pos: Pos,
+    pub current_stop: usize,
+    pub wait_until_tick: u64,
+    pub activity: String,
 }
 
 #[cfg(test)]
@@ -218,4 +267,18 @@ mod tests {
         );
         assert_eq!(c2.world_minute(), MINUTES_PER_YEAR + MINUTES_PER_DAY + 90);
     }
+}
+
+/// 两处分院使用同一世界历，门贡与铜钱分别记账。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SectLedger {
+    pub member: Option<String>,
+    pub contribution: u32,
+    pub halls: BTreeMap<String, Hall>,
+}
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hall {
+    pub herbs: u32,
+    pub training_days: u64,
+    pub hostile: bool,
 }
