@@ -1,5 +1,29 @@
 # 会话交接（HANDOFF）
 
+## 差事出勤与使者 · 2026-12-20
+
+入口：`crates/dhx-model/src/save.rs` 的 `Duty` 与 `Society.duties`、`crates/dhx-sim/src/society.rs` 的 `assign`/`next_day`、`crates/dhx-sim/src/spawn.rs` 的 `spawn_duty`（点位常量 `HALL_POSTS/GATE_POSTS/STORE_POSTS/COURT_POSTS/GUEST_POSTS`）、`crates/dhx-sim/tests/society_regressions.rs`。接手时修复了 `sect.rs` 义诊溢出对 `VecDeque` 误用 `.push` 的编译错误。山门门人现按当日差事出勤，出使者在对盟山门作客。验证：`scripts/check.ps1` exit 0；`cargo test` 144/0；UI 92/0；窗口 E2E 98 PASS / 0 FAIL / 41 截图；v0.9.0 发行包已重建，Windows/Linux 导出版自检与 WSL `/tmp/dhx-v092-final` 安装→再次自检→卸载通过（digest `f4df3f18…d68d`，夹具 hash `99668b0c…2b09`）。下一步：让同盟按关系重组、让门人差事驱动实际跨图行程，或补出使者的窗口专项 E2E。
+
+## 四宗外交 · 2026-12-20
+
+从 crates/dhx-sim/src/society.rs 的 next_day、crates/dhx-model/src/save.rs 的 Society 与 godot/scripts/panels.gd 的 open_society 继续。用 cargo test --locked -p dhx-sim --test society_regressions 验证。下一步可将门人当日差事与地图行程同步，并让同盟根据关系重组。现有差事是按日结算，地图轮值仍沿用原规则。
+
+
+## 四宗联调复测 · 2026-12-20
+
+已分离山门入口与接引弟子，四宗独立收徒、按贡献分配灵脉，迁居者在山门轮值。此前导航阻塞已解除。Rust 工作区 136 项通过，Clippy 通过，Windows 实机 E2E 0 失败、41 张截图，四宗均完成往返。Linux 桥接库已构建，未复测 Linux 实机。详见本机 .staging/itertest 与 .staging/itere2e。以下为历史记录。
+
+
+## 0.9.0 · 扩图与四宗（最新）
+
+入口为 `scripts/gen_maps.py` 生成的 `data/maps.toml` 与 `godot/data/maps.toml`、`crates/dhx-sim/src/society.rs`、`sect.rs`、`crates/dhx-sim/tests/society_regressions.rs`、`godot/scripts/panels.gd`、`world_view.gd`。雾汀谷 56×40，四座山门各 44×32；宗门分两同盟；新增两门传承与五张 CC0 怪物序列帧。内容与迁移白名单已更新。
+
+**当前阻塞**：窗口 E2E 7 项导航/资源时序失败（遗刻/山门绕行、闭关资源准备）；产品与内容门禁通过，`e2e_play.gd` 需按 BFS 可达路径与资源准备更新。
+
+**最近验证**：`scripts/check.ps1` exit0 `ALL CHECKS PASSED`；`cargo test --workspace --locked` 134/0；Godot smoke 36、UI 66；E2E 60/7/30截图。内容 digest `38b765fd6944bb90b7a86bf386534b9f636ba1a257f3a36309e7a2a94313dbe9`，fixture hash `ece2692899e6484fd265c2af9a102538683b15826787ac5cdfaf72e7b19b850b`。
+
+**下一阶段**：更新 E2E 路径后重跑；重建发行包并复核；继续实时战场伤亡或多宗外交。
+
 ## 0.9.0 · 宗门风云
 
 入口为 dhx-sim/src/society.rs、cultivation.rs 的跨日推进、spawn.rs 的值守轮换和 panels.gd 的 open_society。运行 cargo test -p dhx-sim --locked 及 Godot tests/ui_smoke.gd。当前宗门战采用三日结算，战后败方折损境界最低门人；递补游修回到自己空缺的分院，空缺席位不会冻结已开战事。下一步可将门派出勤接入跨地图日程。

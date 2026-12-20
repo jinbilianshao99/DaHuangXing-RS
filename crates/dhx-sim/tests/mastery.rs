@@ -81,7 +81,7 @@ fn rank_ups(events: &[DomainEvent]) -> Vec<(String, u8, String)> {
 fn fresh_character_starts_at_entry_rank_with_base_passive_and_cost() {
     let mut game = new_game();
     let v = game.view();
-    assert_eq!(v.player.techniques.len(), 7);
+    assert_eq!(v.player.techniques.len(), 9);
     for t in &v.player.techniques {
         assert_eq!(t.proficiency, 0);
         assert_eq!(t.mastery_rank, 0);

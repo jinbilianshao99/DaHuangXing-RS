@@ -11,17 +11,17 @@ bash dist/release/DaHuangXing-RS-v0.9.0-linux-x86_64-installer.sh --dir "$HOME/G
 
 | 文件 | 字节数 | SHA-256 |
 |---|---:|---|
-| `DaHuangXing-RS-v0.9.0-windows-x86_64-setup.exe` | 33,885,882 | `03f4bbe15c5cb461870cef6ecd1ea13812eed1945da170cc32b4fbebdaa2d05c` |
-| `DaHuangXing-RS-v0.9.0-linux-x86_64-installer.sh` | 35,821,995 | `47044e51ca7af23cff99dc30fe78f679a3c81c563f472ba6a79d1157c8badf2f` |
-| `DaHuangXing-RS-v0.9.0-linux-x86_64.tar.gz` | 35,817,565 | `54607bba7d238f27cdc4b88282528229afc3d386b34c784d79fb2d0daaa191f0` |
+| `DaHuangXing-RS-v0.9.0-windows-x86_64-setup.exe` | 33,915,499 | `cef4bbb914ea8f528f20f2a50bed80cee62f6d1ba105fc35559ec91d9bd25e45` |
+| `DaHuangXing-RS-v0.9.0-linux-x86_64-installer.sh` | 35,868,253 | `4dc7c846be725f04967dee9eaf7eec4d8062d4c48e48a5db3d506aaedcae8042` |
+| `DaHuangXing-RS-v0.9.0-linux-x86_64.tar.gz` | 35,863,823 | `302cecb1458d765ccb04b0895d0dc0b133cdd09dd90f2acedaf3fdae04372ac3` |
 
 `SHA256SUMS.txt` 只列当前 v0.9.0 三项；本机 `Get-FileHash` 逐项复核均 True。NSIS 脚本前三字节为 `EF BB BF`，tar 含 12 项（可执行文件、桥接库、8 个 data TOML、README、NOTICES），无 tests/ 或 dungeon/。
 
 ### 本轮验证
 
-- `scripts/build_release.ps1` 退出码0；Windows/Linux 导出版均输出 `DHX_SELFTEST_OK`，见 `v090_release.log`。
-- WSL Ubuntu-24.04 使用显式临时目录 `/tmp/dhx-v9d-final` 安装含职级权限与 UI 修复的 v0.9.0；安装器自动自检通过，安装版再次独立自检输出 `digest=2559cf7d…bcf04 map=map.shidengdu hp=340 tick=0 generation=1`，README/NOTICES 含 v0.9.0；`uninstall.sh` 后目录不存在，`LINUX_V9D_UNINSTALL_OK`。
-- 最终 NSIS 收尾写入晚于脚本生成清单；已按实际产物重写 `SHA256SUMS.txt`，三项 `Get-FileHash` 均 True。
+- `scripts/build_release.ps1` 退出码0；Windows/Linux 导出版均输出 `DHX_SELFTEST_OK`，见 `v092_release.log`。
+- WSL Ubuntu-24.04 使用显式临时目录 `/tmp/dhx-v092-final` 安装含四宗外交、差事出勤与使者改动的 v0.9.0；安装器自动自检通过，安装版再次独立自检输出 `digest=f4df3f1817dffd0723a41c968cf1ed90a28fb55fbb0dcc805d6f189f2f2bd68d map=map.shidengdu hp=340 tick=0 generation=1`，README/NOTICES 含 v0.9.0；`uninstall.sh` 后目录不存在，`LINUX_V092_UNINSTALL_OK`。
+- 本轮 `SHA256SUMS.txt` 与三项 `Get-FileHash` 实测一致；NSIS BOM `EF BB BF`。`data/` 摘要已随外交工作树的内容调整变为 `f4df3f18…d68d`，夹具 hash `99668b0c…2b09`。
 - 未实际安装 Windows NSIS 包，避免改动当前用户注册表与快捷方式；Windows 导出程序自检已覆盖同包内容。
 - 详细测试见 [TEST_REPORT.md](TEST_REPORT.md)。未执行 cargo audit/deny/Miri。
 

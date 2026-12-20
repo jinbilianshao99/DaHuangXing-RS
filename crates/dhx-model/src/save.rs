@@ -292,6 +292,65 @@ pub struct Society {
     pub war_days: u8,
     pub wars: u64,
     pub news: std::collections::VecDeque<String>,
+    /// 两盟关系：-100 交恶 ..= 100 和睦。旧档缺省为中立。
+    #[serde(default, skip_serializing_if = "is_zero_i16")]
+    pub relations: i16,
+    /// 战后停战剩余日数：0..=30。旧档缺省为 0。
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub truce_days: u8,
+    /// 在世者 id -> 当日中文行动摘要，每日重算；旧档缺省为空。
+    #[serde(default, skip_serializing_if = "is_empty_map")]
+    pub assignments: BTreeMap<String, String>,
+    /// 在世者 id -> 当日差事类型，与 `assignments` 同键同源；供地图出勤与对话读取。
+    #[serde(default, skip_serializing_if = "is_empty_map")]
+    pub duties: BTreeMap<String, Duty>,
+}
+
+/// 门人当日差事。由世界日结算统一安排，视图、地图出勤与对话共用同一份记录。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Duty {
+    /// 尚未引气入体，在渡口劳作谋生。
+    Toil,
+    /// 初得功法，正在研读。
+    Study,
+    /// 递补值守，熟悉山门事务。
+    Settle,
+    /// 散修静心修炼。
+    Cultivate,
+    /// 在药库领药修炼。
+    Train,
+    /// 入山采药。
+    Gather,
+    /// 出使邻盟。
+    Envoy,
+    /// 战时守山。
+    Guard,
+    /// 战时运粮。
+    Haul,
+    /// 值守山门、整理药圃。
+    Tend,
+    /// 静养调息。
+    Rest,
+}
+
+fn is_zero_i16(value: &i16) -> bool {
+    *value == 0
+}
+
+fn is_zero_u8(value: &u8) -> bool {
+    *value == 0
+}
+
+fn is_empty_map<V>(map: &BTreeMap<String, V>) -> bool {
+    map.is_empty()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeathCause {
+    Age,
+    War,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -299,6 +358,9 @@ pub struct Practitioner {
     pub name: String,
     pub age_days: u64,
     pub died: Option<u64>,
+    /// 旧版只记录了死亡日期，无法回推死因。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub death_cause: Option<DeathCause>,
     pub sect: Option<String>,
     pub manual: Option<String>,
     pub realm: Realm,

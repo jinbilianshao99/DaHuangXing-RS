@@ -385,3 +385,25 @@ max_stack = 1
 value = 240
 icon = "manual_guixu"
 teaches = "tech.guixu"
+
+[[items]]
+id = "item.manual_tiangong"
+name = "《天工解谱》"
+desc = "天工阁传承的器修心法，炼气可习，专修攻防与器物。"
+kind = "manual"
+rarity = "rare"
+max_stack = 1
+value = 220
+icon = "manual_tiangong"
+teaches = "tech.tiangong"
+
+[[items]]
+id = "item.manual_wanshou"
+name = "《万兽驯经》"
+desc = "万兽山驭兽心法，需木灵根，炼气可习，以气血与防御见长。"
+kind = "manual"
+rarity = "rare"
+max_stack = 1
+value = 200
+icon = "manual_wanshou"
+teaches = "tech.wanshou"

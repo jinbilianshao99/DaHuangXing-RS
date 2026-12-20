@@ -15,10 +15,56 @@ use dhx_model::{
     save::{Hall, SectLedger},
 };
 
-pub(crate) const HALLS: [(&str, u64, &str); 2] = [
-    ("sect.jianhe", 3101, "jianhe"),
-    ("sect.bailu", 3102, "bailu"),
+pub(crate) struct HallDef {
+    pub site: &'static str,
+    pub id: u64,
+    pub key: &'static str,
+    pub alliance: usize,
+}
+
+pub(crate) const HALLS: [HallDef; 4] = [
+    HallDef {
+        site: "sect.jianhe",
+        id: 3101,
+        key: "jianhe",
+        alliance: 0,
+    },
+    HallDef {
+        site: "sect.tiangong",
+        id: 3103,
+        key: "tiangong",
+        alliance: 0,
+    },
+    HallDef {
+        site: "sect.bailu",
+        id: 3102,
+        key: "bailu",
+        alliance: 1,
+    },
+    HallDef {
+        site: "sect.wanshou",
+        id: 3104,
+        key: "wanshou",
+        alliance: 1,
+    },
 ];
+pub(crate) const NAMES: [&str; 4] = ["青玄剑宗", "天工阁", "百草灵谷", "万兽山"];
+
+pub(crate) fn alliance_of(site: &str) -> usize {
+    HALLS
+        .iter()
+        .find(|h| h.site == site)
+        .map(|h| h.alliance)
+        .unwrap_or(0)
+}
+
+pub(crate) fn name_of(site: &str) -> &'static str {
+    HALLS
+        .iter()
+        .position(|h| h.site == site)
+        .map(|index| NAMES[index])
+        .unwrap_or("山门")
+}
 pub(crate) const RANK_LABELS: [&str; 4] = ["外门", "内门", "真传", "长老"];
 /// 晋升到下一职级所需门贡：外门→内门15、内门→真传45、真传→长老90。
 pub(crate) const RANK_CONTRIBUTION: [u32; 3] = [15, 45, 90];
@@ -46,9 +92,9 @@ impl Sects {
         day: u64,
     ) -> Result<Self, SimError> {
         if ledger == SectLedger::default() {
-            for (id, _, _) in HALLS {
+            for h in HALLS {
                 ledger.halls.insert(
-                    id.into(),
+                    h.site.into(),
                     Hall {
                         herbs: 6,
                         ..Default::default()
@@ -56,10 +102,11 @@ impl Sects {
                 );
             }
         }
-        if ledger.halls.len() != 2
+        if usize::from(ledger.member_rank) >= RANK_LABELS.len()
+            || ledger.halls.len() != HALLS.len()
             || HALLS
                 .iter()
-                .any(|(id, _, _)| ledger.halls.get(*id).is_none_or(|h| h.herbs > 24))
+                .any(|h| ledger.halls.get(h.site).is_none_or(|h| h.herbs > 24))
             || ledger
                 .member
                 .as_ref()
@@ -75,19 +122,19 @@ impl Sects {
 }
 
 pub fn spawn_hostile(world: &mut World, site: &str, pos: Pos) -> bool {
-    let Some(&(_, id, key)) = HALLS.iter().find(|h| h.0 == site) else {
+    let Some(h) = HALLS.iter().find(|h| h.site == site) else {
         return false;
     };
     if !world.resource::<Sects>().0.halls[site].hostile {
         return false;
     }
-    if !world.resource::<DeadEnemies>().ids.contains(&id) {
+    if !world.resource::<DeadEnemies>().ids.contains(&h.id) {
         let reg = world.resource::<RegistryRes>().0.clone();
         crate::spawn::spawn_enemy(
             world,
             &reg,
-            id,
-            &format!("enemy.disciple_{key}"),
+            h.id,
+            &format!("enemy.disciple_{}", h.key),
             pos,
             false,
         );
@@ -127,13 +174,10 @@ fn execute(
             "guixu"
         }
     } else {
-        let Some(&(_, _, key)) = HALLS.iter().find(|h| h.0 == site) else {
-            return Err("此处没有传功弟子");
-        };
-        if ledger.halls[site].hostile || carving {
-            return Err("无法在此传功");
+        if carving || ledger.halls.get(site).is_none_or(|h| h.hostile) {
+            return Err("此处不可传功");
         }
-        key
+        HALLS.iter().find(|h| h.site == site).ok_or("未知山门")?.key
     };
     match action {
         Join => {
@@ -182,9 +226,6 @@ fn execute(
         }
         Donate if member => {
             let amount = RANK_DONATION[ledger.member_rank as usize];
-            if ledger.halls[site].herbs + amount > 24 {
-                return Err("药库已满，请待弟子行功后再来");
-            }
             if !consume_item(
                 &mut world.resource_mut::<PlayerData>(),
                 crate::cultivation::HERB,
@@ -193,8 +234,24 @@ fn execute(
                 return Err("灵草不足");
             }
             let mut s = world.resource_mut::<Sects>();
-            s.0.halls.get_mut(site).ok_or("分院已关闭")?.herbs += amount;
+            let hall = s.0.halls.get_mut(site).ok_or("分院已关闭")?;
+            let stored = amount.min(24u32.saturating_sub(hall.herbs));
+            let relief = amount - stored;
+            hall.herbs += stored;
             s.0.contribution = s.0.contribution.saturating_add(amount);
+            if relief > 0 {
+                let day = s.0.society.day + 1;
+                let news = &mut s.0.society.news;
+                if news.len() == crate::society::HISTORY {
+                    news.pop_front();
+                }
+                news.push_back(format!(
+                    "第{}日　{}施药救济过路伤者，义诊消耗灵草{}株",
+                    day,
+                    name_of(site),
+                    relief
+                ));
+            }
             Ok("灵草已入药库。")
         }
         Promote if member => {

@@ -19,8 +19,8 @@ func _initialize() -> void:
 	var saves_root := ProjectSettings.globalize_path("user://dhx-smoke-saves")
 	var setup_res: Dictionary = JSON.parse_string(session.setup(data_dir, saves_root))
 	check(setup_res.get("ok", false), "content setup: %s" % str(setup_res))
-	check(int(setup_res.get("report", {}).get("enemies", 0)) == 8, "content reports eight enemies (incl. ember fox & iron golem)")
-	check(int(setup_res.get("report", {}).get("recipes", 0)) == 5 and int(setup_res.get("report", {}).get("items", 0)) == 31, "content reports 5 recipes and 31 items")
+	check(int(setup_res.get("report", {}).get("enemies", 0)) == 10, "content reports ten enemies (four sects, ember fox & iron golem)")
+	check(int(setup_res.get("report", {}).get("recipes", 0)) == 5 and int(setup_res.get("report", {}).get("items", 0)) == 33, "content reports 5 recipes and 33 items")
 	var options: Dictionary = JSON.parse_string(session.creation_options())
 	check(options.get("origins", []).size() == 5, "creation options list 5 origins")
 
@@ -52,7 +52,7 @@ func _initialize() -> void:
 	check(int(yinqi_view.get("proficiency", -1)) == 0 and str(yinqi_view.get("mastery_label", "")) == "入门" and int(yinqi_view.get("mastery_next_threshold", 0)) == 60 and int(yinqi_view.get("mastery_bonus_bp", 0)) == 10000, "technique view exposes entry mastery fields")
 
 	var halls: Dictionary = JSON.parse_string(session.get_sects())
-	check(halls.halls.size()==2 and halls.member==null,"two autonomous halls and no compulsory membership")
+	check(halls.halls.size()==4 and halls.member==null,"four autonomous halls and no compulsory membership")
 	var journal: Dictionary = JSON.parse_string(session.get_village())
 	check(journal.residents.size()==7 and journal.reserved<=journal.grain,"journal and grain reservations")
 	var map: Dictionary = JSON.parse_string(session.get_map())

@@ -359,7 +359,7 @@ fn sect(g: &mut Game, a: dhx_model::command::SectAction) {
 #[test]
 fn apprenticeship_requires_presence_and_resources_and_preserves_learning() {
     use dhx_model::command::SectAction::*;
-    let mut g = valley(8, 7);
+    let mut g = valley(10, 8);
     sect(&mut g, Join);
     sect(&mut g, Study);
     assert!(errors(&mut g).iter().any(|e| e.0 == "sect_denied"));
@@ -382,14 +382,14 @@ fn apprenticeship_requires_presence_and_resources_and_preserves_learning() {
             .learned_techniques
             .contains(&"tech.jianhe".to_string())
     );
-    let mut g = valley(18, 12);
+    let mut g = valley(20, 8);
     sect(&mut g, Join);
     assert_eq!(g.sect_view().member, None);
 }
 
 #[test]
 fn gathering_cooldown_and_off_map_training_survive_reload() {
-    let mut g = valley(18, 20);
+    let mut g = valley(18, 27);
     order(&mut g, Command::Interact);
     let data = g.snapshot();
     assert!(data.harvest_until.contains_key("gather.south"));
@@ -413,7 +413,7 @@ fn gathering_cooldown_and_off_map_training_survive_reload() {
 
 #[test]
 fn obsolete_technique_cannot_consume_herbs_or_time() {
-    let mut d = valley(18, 12).snapshot();
+    let mut d = valley(28, 12).snapshot();
     d.player.cultivation.as_mut().unwrap().realm = Realm::Foundation;
     d.player.cultivation.as_mut().unwrap().stage = Stage::Early;
     let mut g = Game::from_save(registry(), &d).unwrap();
@@ -426,7 +426,7 @@ fn obsolete_technique_cannot_consume_herbs_or_time() {
 
 #[test]
 fn attack_is_persistent_and_does_not_give_an_unearned_book() {
-    let mut g = valley(8, 7);
+    let mut g = valley(10, 8);
     sect(&mut g, dhx_model::command::SectAction::Attack);
     let mut g = Game::from_save(registry(), &g.snapshot()).unwrap();
     assert!(g.sect_view().halls["sect.jianhe"].hostile);
@@ -447,10 +447,18 @@ fn attack_is_persistent_and_does_not_give_an_unearned_book() {
 
 #[test]
 fn real_duel_grants_one_manual_and_records_sin_only_once() {
-    let mut g = valley(8, 8);
+    let mut g = valley(10, 9);
     sect(&mut g, dhx_model::command::SectAction::Attack);
+    {
+        let reg = g.registry().clone();
+        let mut data = g.snapshot();
+        data.player.attributes.constitution = 1000;
+        data.player.hp = 100000;
+        data.player.mp = 100000;
+        g = Game::from_save(reg, &data).unwrap();
+    }
     order(&mut g, Command::Aim { dx: 0, dy: -1000 });
-    for _ in 0..38 {
+    for _ in 0..120 {
         order(
             &mut g,
             Command::Cast {
@@ -496,9 +504,9 @@ fn real_duel_grants_one_manual_and_records_sin_only_once() {
 
 #[test]
 fn pill_and_spirit_vein_scale_with_the_active_manual() {
-    let mut g = valley(18, 12);
+    let mut g = valley(28, 12);
     let mut d = g.snapshot();
-    let normal = valley(18, 20).view().player.cultivation.daily_gain;
+    let normal = valley(28, 20).view().player.cultivation.daily_gain;
     assert_eq!(g.view().player.cultivation.daily_gain, normal * 2);
     d.player.inventory.clear();
     d.player.inventory.push(ItemInstance {
@@ -523,7 +531,7 @@ fn pill_and_spirit_vein_scale_with_the_active_manual() {
 #[test]
 fn independent_carving_costs_stones_and_rest_only_advances_the_world() {
     use dhx_model::command::SectAction;
-    let mut d = valley(18, 6).snapshot();
+    let mut d = valley(28, 8).snapshot();
     d.player.inventory.clear();
     d.player.inventory.push(ItemInstance {
         id: d.player.next_item_id,
@@ -558,7 +566,7 @@ fn independent_carving_costs_stones_and_rest_only_advances_the_world() {
 #[test]
 fn golden_core_can_take_the_final_volume_only_once() {
     use dhx_model::command::SectAction;
-    let mut d = valley(18, 6).snapshot();
+    let mut d = valley(28, 8).snapshot();
     let c = d.player.cultivation.as_mut().unwrap();
     c.realm = Realm::GoldenCore;
     c.stage = Stage::Early;
@@ -592,7 +600,7 @@ fn visible(g: &mut Game, id: &str) -> bool {
 #[test]
 fn recruitment_closes_in_place_and_reopens_after_reload() {
     use dhx_model::command::SectAction::Join;
-    let mut g = valley(8, 7);
+    let mut g = valley(10, 8);
     assert!(visible(&mut g, "sect.jianhe"));
     order(&mut g, Command::RestDay);
     assert!(visible(&mut g, "sect.jianhe"));
@@ -612,7 +620,12 @@ fn recruitment_closes_in_place_and_reopens_after_reload() {
 
 #[test]
 fn mountain_round_trips_and_duty_changes() {
-    for (x, key) in [(6, "jianhe"), (32, "bailu")] {
+    for (x, key) in [
+        (8, "jianhe"),
+        (20, "tiangong"),
+        (36, "bailu"),
+        (48, "wanshou"),
+    ] {
         let mut g = valley(x, 8);
         order(&mut g, Command::Interact);
         assert_eq!(g.current_map(), format!("map.{key}"));
@@ -626,6 +639,8 @@ fn mountain_round_trips_and_duty_changes() {
         assert!(visible(&mut g, &id));
         order(&mut g, Command::Interact);
         assert_eq!(g.current_map(), "map.wuting");
+        order(&mut g, Command::Interact);
+        assert_eq!(g.current_map(), format!("map.{key}"), "闭门期间仍能进山");
     }
 }
 
@@ -675,8 +690,8 @@ fn unattended_villagers_and_wars_survive_save_and_progress() {
 fn old_save_initializes_roster_at_current_day() {
     let mut data = valley(8, 7).snapshot();
     data.world_minute += MINUTES_PER_DAY * 5;
-    data.game_version = "0.8.0".into();
-    data.content_digest = "be6553d736799e434c3959579cc2db72a81ee41b2b5d130d107d7d65925c92cf".into();
+    data.game_version = "0.9.0".into();
+    data.content_digest = registry().digest.clone();
     data.sects.society = Default::default();
     let mut g = Game::from_save(registry(), &data).unwrap();
     assert_eq!(g.sect_view().society.day, 5);
@@ -704,14 +719,14 @@ fn midnight_without_input_advances_society_once() {
 #[test]
 fn closed_archive_allows_donation_but_no_recruitment() {
     use dhx_model::command::SectAction::*;
-    let mut g = valley(8, 7);
+    let mut g = valley(10, 8);
     sect(&mut g, Join);
     for _ in 0..2 {
         order(&mut g, Command::RestDay);
     }
     let mut data = g.snapshot();
     data.player.map = "map.jianhe".into();
-    data.player.pos = dhx_model::Pos::new(16500, 6500);
+    data.player.pos = dhx_model::Pos::new(22500, 6500);
     let mut g = Game::from_save(registry(), &data).unwrap();
     sect(&mut g, Donate);
     assert_eq!(g.sect_view().contribution, 3);

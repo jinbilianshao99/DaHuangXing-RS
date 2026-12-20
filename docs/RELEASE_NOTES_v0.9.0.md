@@ -63,7 +63,7 @@
 - Rust 全工作区 **129 passed / 0 failed / 0 ignored**（新增 `society_regressions.rs` 3项；原 v0.8.0 的120项及工作树既有 v0.9.0 测试全部通过）。
 - Godot 桥接冒烟 **36 PASS / 0 failed**；UI冒烟 **66 PASS / 0 failed**（名册/大事记/两派/720p布局等）。
 - 窗口 E2E：**92 PASS / 0 FAIL / 39张截图 / exit0**（`e2e_v090.log`，`attempt 1 quest=completed hp=172 tick=7473`，fight frames1911）；主线战斗、狼王、谷内采集、冲关、两座山门进出、散修遗刻、存读档。
-- 本地发行包：Windows 33,885,882字节、Linux安装器35,821,995字节、tar.gz35,817,565字节；两平台导出版自检、WSL显式临时目录安装→再次自检→卸载均通过，详见 [RELEASE.md](RELEASE.md)。
+- 本地发行包：Windows 33,915,499字节、Linux安装器35,868,253字节、tar.gz35,863,823字节；两平台导出版自检、WSL安装→再次自检→卸载均通过，详见 [RELEASE.md](RELEASE.md)。
 
 ## 已知限制
 

@@ -69,8 +69,39 @@ func _run() -> void:
 		check(panels.find_child("ModalPanel",true,false).size.y <= 700, "journal fits at 720p")
 		panels.find_child("Society",true,false).pressed.emit()
 		await process_frame
-		check(panels.find_child("SocietyRows",true,false).get_child_count() == 10, "all practitioners listed")
+		check(panels.find_child("SocietyRows",true,false).get_child_count() == 12, "all practitioners listed")
 		check(panels.find_child("ModalPanel",true,false).size.y <= 700, "society fits at 720p")
+		var sect_book: Dictionary = JSON.parse_string(str(main.get_session().get_sects()))
+		var society: Dictionary = sect_book.get("society", {})
+		var halls: Dictionary = sect_book.get("halls", {})
+		var living_by_sect := {}
+		for p in (society.get("people", {}) as Dictionary).values():
+			if p.get("died") == null and p.get("sect") != null:
+				var home := str(p.get("sect"))
+				living_by_sect[home] = int(living_by_sect.get(home, 0)) + 1
+		var owner := "" if society.get("vein") == null else str(society.get("vein"))
+		var summary_a: Variant = panels.find_child("SocietyAllianceA", true, false)
+		var summary_b: Variant = panels.find_child("SocietyAllianceB", true, false)
+		check(summary_a is Label and summary_b is Label, "society renders named alliance summary labels")
+		if summary_a is Label and summary_b is Label:
+			var text_a := (summary_a as Label).text
+			var text_b := (summary_b as Label).text
+			var expected_names := {"sect.jianhe": "青玄剑宗", "sect.tiangong": "天工阁", "sect.bailu": "百草灵谷", "sect.wanshou": "万兽山"}
+			var parts_a: Array[String] = []
+			var parts_b: Array[String] = []
+			for site in expected_names:
+				var living := int(living_by_sect.get(site, 0))
+				var herbs := int((halls.get(site, {}) as Dictionary).get("herbs", -1))
+				check(living == 1 and herbs >= 0 and herbs <= 24, "actual %s data: living=%d herbs=%d" % [site, living, herbs])
+				var cell := "%s：存活门人 %d　灵草 %d / 24%s" % [expected_names[site], living, herbs, "　◆占据灵脉" if owner == site else ""]
+				if site in ["sect.jianhe", "sect.tiangong"]:
+					parts_a.append(cell)
+				else:
+					parts_b.append(cell)
+			var expected_a := "同盟：甲盟　%s　｜　%s" % [parts_a[0], parts_a[1]]
+			var expected_b := "同盟：乙盟　%s　｜　%s" % [parts_b[0], parts_b[1]]
+			check(text_a == expected_a, "society 甲盟 label matches actual roster, herbs and vein (expected=%s got=%s)" % [expected_a, text_a])
+			check(text_b == expected_b, "society 乙盟 label matches actual roster, herbs and vein (expected=%s got=%s)" % [expected_b, text_b])
 		panels.find_child("FlipSociety",true,false).pressed.emit()
 		await process_frame
 		check(panels.find_child("SocietyRows",true,false).get_child_count() == 1, "new world has an empty history hint")
@@ -216,7 +247,7 @@ func _run() -> void:
 			check(panels.find_child("DialogueResponse", true, false) != null, "npc response label exists")
 			panels.close()
 		var techs: Array = v.get("player", {}).get("techniques", [])
-		check(techs.size() == 7, "view exposes technique list (%d)" % techs.size())
+		check(techs.size() == 9, "view exposes technique list (%d)" % techs.size())
 		var has_tech: bool = bool(v.get("player", {}).get("cultivation", {}).get("has_technique", true))
 		check(not has_tech, "new character starts without a technique")
 
@@ -243,6 +274,45 @@ func _run() -> void:
 		check(bool(load_res.get("ok", false)), "load_game slot 1 ok")
 		var tick_after := int(load_res.get("view", {}).get("tick", -1))
 		check(tick_after >= tick_before, "loaded tick consistent (%d -> %d)" % [tick_before, tick_after])
+
+		# 只推进已读回的内存世界，保留槽位原状。检查入道和战后两个非初始状态。
+		for elapsed in range(1, 17):
+			session.enqueue_command(JSON.stringify({"type":"rest_day"}))
+			session.step(0.05)
+			var live_book: Dictionary = JSON.parse_string(session.get_sects())
+			if elapsed == 1:
+				panels.open_society()
+				var rows := panels.find_child("SocietyRows", true, false) as VBoxContainer
+				var independent := false
+				for person in live_book.society.people.values():
+					if person.manual == null or person.sect != null or person.died != null:
+						continue
+					for row in rows.get_children():
+						if row.get_child(0).text == person.name:
+							independent = true
+							var job: String = str(live_book.society.assignments.get(live_book.society.people.find_key(person), ""))
+							check(not job.is_empty() and row.get_child(6).text == job and row.get_child(6).tooltip_text == job, "NPC assignment reflects actual day")
+							check(row.get_child(2).text == "散修", "unaffiliated practitioner remains independent")
+				check(independent, "world clock produced a self-taught practitioner")
+				panels.close()
+			if live_book.society.vein != null:
+				break
+		var after_war: Dictionary = JSON.parse_string(session.get_sects())
+		check(after_war.society.wars > 0, "autonomous war settled")
+		panels.open_society()
+		await process_frame
+		var diplomatic := panels.find_child("SocietyDiplomacy",true,false) as Label
+		check(diplomatic != null and diplomatic.text.contains("双盟关系 %d" % after_war.society.relations) and diplomatic.text.contains("停战剩余 %d 天" % after_war.society.truce_days), "postwar relations and truce match simulation")
+		check(panels.find_child("ModalPanel",true,false).size.y <= 700,"diplomacy fits after war")
+		var marked := 0
+		for node_name in ["SocietyAllianceA", "SocietyAllianceB"]:
+			var line := panels.find_child(node_name, true, false) as Label
+			marked += line.text.count("◆占据灵脉")
+			var font := line.get_theme_font("font")
+			var width := font.get_string_size(line.text,HORIZONTAL_ALIGNMENT_LEFT,-1,line.get_theme_font_size("font_size")).x
+			check(width <= line.size.x and panels.find_child("ModalPanel",true,false).size.x <= 860, "alliance summary fits after war (%d/%d)" % [width,line.size.x])
+		check(marked == 1, "exactly one vein holder after war")
+		panels.close()
 
 		hud.add_toast("冒烟测试提示", "info")
 		check(hud.toast_count() > 0, "hud accepts toasts")

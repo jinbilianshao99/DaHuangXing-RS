@@ -1,4 +1,43 @@
 # 测试报告（TEST REPORT）
+
+## 0.9.0 · 四宗外交、差事与地图出勤（2026-12-20 晚）
+
+本轮从上一轮留下的外交工作树继续：先修复 `sect.rs` 捐药溢出义诊时对 `VecDeque` 误用 `.push` 的编译错误并统一格式，确认外交基线全绿；随后实现「差事出勤」——`Society.duties` 记录结构化差事，山门地图门人按当日差事出现在药田、藏经阁前、山门、仓廪或环山道，出使者离山并在对盟山门以「使者」牌作客。
+
+| 检查 | 实测 |
+|---|---|
+| `scripts/check.ps1` | **退出码 0，`ALL CHECKS PASSED`**；日志 `SCRIPT ERROR/Parse error/Failed to load` 计数 0，见 `artifacts/v092_duty_check.log` |
+| `cargo test --workspace --locked` | **144 项通过，0 失败**（基线 141 + 差事出勤 3 项） |
+| Godot `smoke.gd` | **36 PASS / 0 failed**（门禁日志内） |
+| Godot `ui_smoke.gd` | **92 PASS / 0 failed**，见 `artifacts/v092_duty_ui.log` |
+| 窗口 `e2e_play.gd` | **98 PASS / 0 FAIL / 41 截图 / exit 0**，见 `artifacts/v092_duty_e2e.log`；主线战斗、领奖、装备、雾汀谷、遗刻、拜入百草灵谷、交药换贡、四宗往返与读档全部通过 |
+| 内容校验 | 12 图 / 33 物品 / 10 敌人 / 9 功法 / 5 配方；digest `f4df3f1817dffd0723a41c968cf1ed90a28fb55fbb0dcc805d6f189f2f2bd68d`（外交工作树调整内容后）；夹具 hash `99668b0c081d0e13fd38ff15e1cb5696f6ac7cbe103464b51965553b2c7d2b09` |
+| 本地发行包 | Windows 33,915,499字节、Linux安装器35,868,253字节、tar.gz35,863,823字节；两平台导出版自检、WSL `/tmp/dhx-v092-final` 安装→再次自检→卸载均通过；详见 RELEASE.md |
+
+### 外交基线（接手时）
+
+接手工作树先复现编译失败：`Donate` 义诊溢出向 `VecDeque` 调用 `.push`；修复为 `push_back` + 满 24 条 `pop_front`，复用 `society::HISTORY`。修复并格式化后：`cargo test` 141 通过；`scripts/check.ps1` exit 0；`ui_smoke` 92 通过；窗口 E2E **98 PASS / 0 FAIL / 41 截图**（`artifacts/v091_diplo_e2e.log`），覆盖拜入百草灵谷、交药换贡、四宗往返与读档。
+
+### 本轮新增回归（`crates/dhx-sim/tests/society_regressions.rs`）
+
+- `daily_duties_mirror_assignments_and_round_trip`：连续 8 日 `duties` 与 `assignments` 同键同非空；快照序列化往返后宗门账一致；缺差事类型或指向不存在者的存档被 `restore` 拒绝。
+- `duties_place_disciples_at_posts_and_envoys_visit_the_rival_alliance`：采药弟子在 `(8,15)` 药田旁、守山在 `(20,28)` 山门、运粮在 `(19,22)` 仓廪；出使的天工阁弟子不在本山门也不在本盟地图出现，而在百草灵谷、万兽山以 `envoy.adept.tiangong`「使者 · 秦墨白」出现；开山日值守弟子不在本山门。
+- `midnight_refresh_keeps_visible_disciples_consistent_with_new_duties`：连续 6 次跨日，`refresh_envoys` 后可见性与名牌前缀始终与当日 `duties` 一致，出使/开山日缺席。
+- 同步更新 `every_hall_can_win_the_vein_and_receive_recruits`：不再断言旧的三日轮值，而按当日差事断言「在家差事必见其牌、出使日缺席」，保留入门弟子在四宗均可出勤的原意。
+
+### 本轮实窗
+
+`artifacts/v092_duty_e2e.log`：**98 PASS / 0 FAIL / 41 张截图**，`attempt 1 quest=completed`，`e2e fight frames=1837`。差事出勤改动后，藏经阁、山门、传送与四宗往返均未被新的出勤牌抢占交互。出使者的窗口目视未做专项截图，由 Rust 回归与地图出勤逻辑覆盖。
+
+## 四宗战况面板 · 2026-12-20
+
+宗门风云按同盟列出各宗在世门人和药库，标注灵脉归属。无师承且未迁居的修士仍显示散修。Windows Godot 4.7.2 无头运行 tests/ui_smoke.gd，84 项通过、0 失败，含真实跨日后散修身份、战争结束后的唯一占领标记及面板宽度。日志位于 .staging/hub_ui.log。
+
+
+## 四宗联调复测 · 2026-12-20
+
+已分离山门入口与接引弟子，四宗独立收徒、按贡献分配灵脉，迁居者在山门轮值。此前导航阻塞已解除。Rust 工作区 136 项通过，Clippy 通过，Windows 实机 E2E 0 失败、41 张截图，四宗均完成往返。Linux 桥接库已构建，未复测 Linux 实机。详见本机 .staging/itertest 与 .staging/itere2e。以下为历史记录。
+
 ## 0.9.0 宗门风云 · 深度审查修复与复测（2026-12-20 11:45–12:00）
 
 Windows x86_64，Godot 4.7.2，Linux 构建使用 WSL Ubuntu 24.04。本表为深度审查后的最终复测；日志在本机 artifacts 目录，截图在 artifacts/screenshots。
@@ -8,14 +47,14 @@ Windows x86_64，Godot 4.7.2，Linux 构建使用 WSL Ubuntu 24.04。本表为�
 | cargo fmt --all -- --check | 通过 |
 | cargo check --workspace --all-targets --locked | 通过 |
 | cargo clippy --workspace --all-targets --locked -- -D warnings | 通过 |
-| cargo test --workspace --locked | **134 项通过，0 失败**。新增 `society_regressions.rs` 8项（含跨区迁居、师承地图、职级晋升、职级权限与玩家宗门战兵力）；原 120 项 v0.8.0 回归与既有 v0.9.0 测试全部通过，见 v090c_check.log |
-| cargo build --workspace --release --locked | Windows 成功，见 v090_check.log |
-| cargo build -p dhx-godot --release --locked --offline | WSL 成功，见 v090_release.log |
-| python scripts/gen_maps.py 与 dhx validate --data data | 地图与内容校验通过（8 图、31 物品、8 敌人定义），Godot 数据副本同步，见 v090_check.log |
+| cargo test --workspace --locked | **134 项通过，0 失败**。新增 `society_regressions.rs` 8项（含跨区迁居、师承地图、职级晋升、职级权限与玩家宗门战兵力）；原 120 项 v0.8.0 回归与既有 v0.9.0 测试全部通过，见 v091_check.log |
+| cargo build --workspace --release --locked | Windows 成功，见 v091_check.log |
+| cargo build -p dhx-godot --release --locked --offline | WSL 成功，见 v091_check.log |
+| python scripts/gen_maps.py 与 dhx validate --data data | 地图与内容校验通过（12 图、33 物品、10 敌人定义），Godot 数据副本同步，见 v091_check.log |
 | dhx replay --file fixtures/m1.replay.json --verify-hash | 17283 tick，功德 30，铜钱 493，状态摘要及三项数值一致 |
-| Godot --headless --path godot --script res://tests/smoke.gd | **36 项通过，0 失败**。含 v0.9.0 迁移、存档往返、名册接口，见 review09_smoke.log / v090_check.log |
-| Godot --headless --path godot --quit-after 600 --script res://tests/ui_smoke.gd | **66 项通过，0 失败**。宗门的名册、大事记、720p 与藏经阁停招，见 v090_ui.log |
-| Godot --path godot --fixed-fps 60 --disable-vsync --script res://tests/e2e_play.gd | Windows 1280×720 实窗，**92 项通过，0 失败，39 张截图**。主线战斗、狼王、谷内采集、冲关、两座山门进出、散修遗刻、存读档，见 e2e_v090.log |
+| Godot --headless --path godot --script res://tests/smoke.gd | **36 项通过，0 失败**。四宗名册、迁移、存档往返，见 v091_check.log |
+| Godot --headless --path godot --quit-after 600 --script res://tests/ui_smoke.gd | **66 项通过，0 失败**。四宗名册12人、功法9门、720p，见 v091_ui.log |
+| Godot --path godot --fixed-fps 60 --disable-vsync --script res://tests/e2e_play.gd | Windows 1280×720 实窗，最近一次 **60 PASS / 7 FAIL / 30截图**；主流程实际执行，失败集中在遗刻/山门绕行与闭关资源时序 |
 
 ### 深度审查发现并修复
 
@@ -26,7 +65,9 @@ Windows x86_64，Godot 4.7.2，Linux 构建使用 WSL Ubuntu 24.04。本表为�
 5. **职级晋升**：新增 `SectAction::Promote` 与 `SectLedger.member_rank`，外门→内门→真传→长老需 15/45/90 门贡及炼气/筑基/结丹；晋升扣贡、发出 `SectRankUp`，退出师门清空职级。回归 `promotion_requires_contribution_and_realm_and_persists`。
 6. **门禁脚本错误**：首跑 `ALL CHECKS PASSED` 日志同时出现 `panels.gd` 的 `rank_label` GDScript 类型推断错误与 `main.gd` 加载失败；修复为显式 `String` 类型后重跑，门禁日志 `SCRIPT ERROR/Parse error` 计数为0，冒烟36项通过。
 7. **职级权限与玩家兵力**：捐药按职级 3/6/9/12 株，药库上限仍24；请授本门功法门贡 3/2/1/1。玩家本宗境界与职级按 `1 + 境界索引×3 + 职级×2` 计入本宗兵力，参与灵脉战争胜负；回归 `rank_unlocks_larger_donation_and_cheaper_study`、`player_rank_contributes_to_sect_war_strength`。
-8. **UI 格式字符串类型**：首轮窗口 E2E 因 `donate_amount` 数组下标推断失败且捐药按钮格式占位符数量不匹配，出现 `SCRIPT ERROR`、`拜入百草灵谷` 与读档传承检查失败；显式 `int` 类型并拆分为两个参数后，最终 E2E **92 PASS / 0 FAIL / 39截图**。最终 NSIS 收尾晚于清单生成，已按实际产物重写 `SHA256SUMS.txt`。
+8. **扩图与四宗**：雾汀谷 56×40，四座山门各 44×32；宗门由两宗扩为四宗并按两同盟结算；新增《天工解谱》《万兽驯经》、秘籍、弟子与 CC0 怪物序列帧。`data/maps.toml` 与 `godot/data/maps.toml` 同源；fixture digest `38b765fd…dbe9`、hash `ece26928…850b`。
+9. **E2E 导航时序**：遗刻与山门需沿可达路径绕行建筑；闭关需先采集灵草，按钮在战斗收招期间禁用。产品与内容门禁通过，E2E 脚本仍按旧直线路径/资源准备执行，故有 7 项导航时序失败。
+10. **UI 格式字符串类型**：首轮窗口 E2E 因 `donate_amount` 数组下标推断失败且捐药按钮格式占位符数量不匹配，出现 `SCRIPT ERROR`、`拜入百草灵谷` 与读档传承检查失败；显式 `int` 类型并拆分为两个参数后，UI/门禁通过。最终 E2E 导航路径仍需按可达路径更新。
 
 ### 未覆盖
 

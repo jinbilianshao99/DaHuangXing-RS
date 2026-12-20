@@ -37,6 +37,11 @@ var _tex_wolf: Texture2D
 var _tex_vine: Texture2D
 var _tex_shade: Texture2D
 var _tex_boss: Texture2D
+var _tex_slime: Texture2D
+var _tex_turtle: Texture2D
+var _tex_bee: Texture2D
+var _tex_mushroom: Texture2D
+var _tex_bat: Texture2D
 var _tex_loaded := false
 
 func _ready() -> void:
@@ -57,6 +62,11 @@ func _load_textures() -> void:
 	_tex_vine = _try_load(SPRITE_DIR + "Plant/Idle (44x42).png")
 	_tex_shade = _try_load(SPRITE_DIR + "Ghost/Idle (44x30).png")
 	_tex_boss = _tex_wolf
+	_tex_slime = _try_load(SPRITE_DIR + "Slime/Idle-Run (44x30).png")
+	_tex_turtle = _try_load(SPRITE_DIR + "Turtle/Idle 1 (44x26).png")
+	_tex_bee = _try_load(SPRITE_DIR + "Bee/Idle (36x34).png")
+	_tex_mushroom = _try_load(SPRITE_DIR + "Mushroom/Idle (32x32).png")
+	_tex_bat = _try_load(SPRITE_DIR + "Bat/Idle (46x30).png")
 
 func _try_load(path: String) -> Texture2D:
 	if not ResourceLoader.exists(path):
@@ -299,7 +309,7 @@ func _draw_terrain() -> void:
 			var base := Vector2(float(tx) * ts, float(ty) * ts) - _camera
 			if kind == "tree":
 				trees.append(Vector2(tx+0.5,ty+1.1))
-			elif area in ["map.shidengdu","map.wuting","map.jianhe","map.bailu"] and kind in ["wall","window","roof"]:
+			elif area in ["map.shidengdu","map.wuting","map.jianhe","map.tiangong","map.bailu","map.wanshou"] and kind in ["wall","window","roof"]:
 				continue
 			else:
 				_draw_tile(kind, base, tx, ty)
@@ -321,25 +331,25 @@ func _draw_terrain() -> void:
 		_prop(8,40,19,111,92)
 		_prop(7,24,15,161,148)
 	elif area == "map.wuting":
-		_prop(0,7.5,6.2,187,143)
-		_prop(3,30.5,6.2,187,143)
+		_prop(0,5.5,12.2,187,143)
+		_prop(3,51.5,12.2,187,143)
 		_prop(7,13,9,153,142)
 		_prop(6,25,8,155,139)
 		_prop(8,10,18,135,112)
-		_prop(7,31,19,149,132)
+		_prop(7,51,19,149,132)
 		_prop(8,23,26,135,112)
 		_prop(6,13,26,165,152)
-		_prop(5,18.5,26,153,121)
-		_spirit_pool(Vector2(18.5,12.5)*TILE_PX-_camera)
-	elif area in ["map.jianhe","map.bailu"]:
-		var sword := area == "map.jianhe"
-		_prop(0 if sword else 3,16.5,6,222,159)
-		_prop(2 if sword else 3,5.5,6,145,124)
-		_prop(1 if sword else 4,27.5,6,145,124)
-		for x in [2,31]:
-			_prop(6 if sword else 7,x,11,138,138)
-			_prop(8 if sword else 7,x,19,132,137)
-		_prop(5,16.5,22,152,130)
+		_prop(5,28.5,26,153,121)
+		_spirit_pool(Vector2(28.5,12.5)*TILE_PX-_camera)
+	elif area in ["map.jianhe","map.tiangong","map.bailu","map.wanshou"]:
+		var theme := area.replace("map.","")
+		_prop(0,22.5,6,222,159)
+		_prop(2,5.5,6,145,124)
+		_prop(1,38.5,6,145,124)
+		for x in [6,38]:
+			_prop(6 if theme == "jianhe" else 7,x,15,138,138)
+			_prop(8 if theme == "jianhe" else 7,x,19,132,137)
+		_prop(5,22.5,22,152,130)
 	elif area == "map.heifenglin":
 		_spirit_pool(Vector2(50.5,30.5)*TILE_PX-_camera)
 
@@ -715,6 +725,36 @@ func _draw_enemy_sprite(def_id: String, sp: Vector2, flash: float) -> float:
 			tex = _tex_boss
 			target_h = 92.0
 			mod = Color(0.82, 0.64, 0.58, 1.0)
+		"enemy.ember_fox":
+			tex = _tex_bat
+			fw = 46
+			fh = 30
+			target_h = 48.0
+		"enemy.iron_golem":
+			tex = _tex_turtle
+			fw = 44
+			fh = 26
+			target_h = 56.0
+		"enemy.disciple_jianhe":
+			tex = _tex_slime
+			fw = 44
+			fh = 30
+			target_h = 48.0
+		"enemy.disciple_tiangong":
+			tex = _tex_turtle
+			fw = 44
+			fh = 26
+			target_h = 52.0
+		"enemy.disciple_bailu":
+			tex = _tex_bee
+			fw = 36
+			fh = 34
+			target_h = 48.0
+		"enemy.disciple_wanshou":
+			tex = _tex_mushroom
+			fw = 32
+			fh = 32
+			target_h = 48.0
 		_:
 			return 0.0
 	if tex == null:
@@ -843,6 +883,8 @@ func _draw_interactable(ent: Dictionary, sp: Vector2, highlighted: bool) -> void
 			if not spent:
 				draw_circle(top,2+pulse,Color("ecfffd") if stone else Color("ffcfa0"))
 		_draw_centered(str(ent.get("name","")),sp.x,sp.y+27,13,c)
+	elif str(ent.get("def_id","")).begins_with("disciple."):
+		_person(absi(str(ent.def_id).hash()) % 6,sp,60)
 	elif str(ent.get("def_id","")).begins_with("adept."):
 		_person(3 if ent.def_id == "adept.jianhe" else 2,sp,62)
 	elif str(ent.get("def_id","")).begins_with("sect."):

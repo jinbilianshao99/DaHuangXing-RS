@@ -8,7 +8,7 @@ use dhx_content::ContentRegistry;
 use dhx_content::types::EnemyKind;
 use dhx_model::event::EventKind;
 use dhx_model::geometry::{Pos, Vec2};
-use dhx_model::save::DropSave;
+use dhx_model::save::{DropSave, Duty};
 
 use crate::components::*;
 use crate::error::SimError;
@@ -254,13 +254,22 @@ pub(crate) fn refresh_envoys(world: &mut World) {
     let Some(map) = reg.map(&world.resource::<CurrentMap>().id) else {
         return;
     };
-    if matches!(map.id.as_str(), "map.jianhe" | "map.bailu") {
-        let old = world
+    if map
+        .id
+        .strip_prefix("map.")
+        .is_some_and(|key| crate::sect::HALLS.iter().any(|hall| hall.key == key))
+    {
+        let old: Vec<_> = world
             .query::<(Entity, &Interactable)>()
             .iter(world)
-            .find(|(_, it)| it.id.starts_with("adept."))
-            .map(|(e, _)| e);
-        if let Some(e) = old {
+            .filter(|(_, it)| {
+                it.id.starts_with("adept.")
+                    || it.id.starts_with("disciple.")
+                    || it.id.starts_with("envoy.")
+            })
+            .map(|(e, _)| e)
+            .collect();
+        for e in old {
             world.despawn(e);
         }
         spawn_duty(world, &map.id);
@@ -281,36 +290,160 @@ pub(crate) fn refresh_envoys(world: &mut World) {
     sites(world, map, true);
 }
 
-// 山门值守弟子开山时外出接引，闭山后才可在本门见到。
+/// 各差事的出勤点位（瓦片坐标）：领药研读在藏经阁前，守山在山门，运粮在仓廪，值守在环山道。
+const HALL_POSTS: [[i32; 2]; 6] = [[21, 8], [23, 8], [21, 9], [23, 9], [21, 10], [23, 10]];
+const GATE_POSTS: [[i32; 2]; 6] = [[20, 28], [24, 28], [20, 27], [24, 27], [19, 28], [25, 28]];
+const STORE_POSTS: [[i32; 2]; 6] = [[19, 22], [25, 22], [19, 23], [25, 23], [18, 24], [25, 24]];
+const COURT_POSTS: [[i32; 2]; 9] = [
+    [19, 16],
+    [25, 16],
+    [15, 16],
+    [29, 16],
+    [11, 16],
+    [33, 16],
+    [21, 13],
+    [22, 19],
+    [21, 26],
+];
+/// 对盟使者作客的位置：环山道两侧，远离藏经阁、药田与山门，免得抢了交互目标。
+const GUEST_POSTS: [[i32; 2]; 6] = [[14, 16], [30, 16], [16, 17], [28, 17], [12, 16], [32, 16]];
+
+/// 已迁居门人按当日差事出勤：采药在药田，领药在藏经阁前，守山在山门，运粮在仓廪，值守在环山道。
+/// 出使者离山，转而出现在对盟山门作客；开山收徒日值守弟子在雾汀谷接引，不列本山门。
 fn spawn_duty(world: &mut World, map: &str) {
-    let s = &world.resource::<crate::sect::Sects>().0.society;
-    if crate::society::open(s.day) {
-        return;
-    }
     let Some(key) = map.strip_prefix("map.") else {
         return;
     };
-    let id = format!("adept.{key}");
-    let Some(p) = s.people.get(&id) else { return };
-    if p.sect.as_deref() != Some(format!("sect.{key}").as_str()) {
+    let Some(home) = crate::sect::HALLS.iter().find(|h| h.key == key) else {
         return;
+    };
+    let reg = &world.resource::<RegistryRes>().0;
+    let map_name = reg.map(map).map_or("山门", |m| m.name.as_str());
+    let gather = reg
+        .map(map)
+        .and_then(|m| {
+            m.interactables
+                .iter()
+                .find(|it| it.id == format!("gather.{key}"))
+        })
+        .map_or([6, 15], |it| it.pos);
+    let s = &world.resource::<crate::sect::Sects>().0.society;
+    let mut rows = Vec::new();
+    let mut used: Vec<[i32; 2]> = Vec::new();
+    for (index, (id, p)) in s.people.iter().enumerate() {
+        if p.died.is_some() || p.home_map.is_none() {
+            continue;
+        }
+        let Some(site) = p.sect.as_deref() else {
+            continue;
+        };
+        let Some(hall) = crate::sect::HALLS.iter().find(|h| h.site == site) else {
+            continue;
+        };
+        let Some(duty) = s.duties.get(id).copied() else {
+            continue;
+        };
+        let manual = p
+            .manual
+            .as_ref()
+            .and_then(|m| reg.technique(m))
+            .map_or("未择心法", |t| t.name.as_str());
+        let stage = p.stage.label_with_realm(p.realm);
+        if p.home_map.as_deref() == Some(map) {
+            if id.starts_with("adept.") && crate::society::open(s.day) {
+                continue;
+            }
+            // 采药者站在药田旁，其余差事用固定点位；同一差事多人时依次换位。
+            let gather_posts = [
+                [gather[0] + 2, gather[1]],
+                [gather[0] + 3, gather[1]],
+                [gather[0] + 2, gather[1] + 1],
+                [gather[0] + 3, gather[1] + 1],
+                [gather[0] + 4, gather[1]],
+                [gather[0] + 4, gather[1] + 1],
+            ];
+            let (prefix, posts): (&str, &[[i32; 2]]) = match duty {
+                Duty::Gather => ("采药", &gather_posts),
+                Duty::Train | Duty::Study | Duty::Settle => ("行功", &HALL_POSTS),
+                Duty::Guard => ("守山", &GATE_POSTS),
+                Duty::Haul => ("运粮", &STORE_POSTS),
+                Duty::Tend => ("值守", &COURT_POSTS),
+                Duty::Envoy | Duty::Toil | Duty::Rest | Duty::Cultivate => continue,
+            };
+            let pos = posts
+                .iter()
+                .copied()
+                .find(|p| !used.contains(p))
+                .unwrap_or(posts[index % posts.len()]);
+            used.push(pos);
+            let task = s.assignments.get(id).map(String::as_str).unwrap_or("");
+            let flavor = match duty {
+                Duty::Gather => "正把新采的灵草整理入篓。",
+                Duty::Train | Duty::Study | Duty::Settle => "在药库领药行功，今日功课尚未做完。",
+                Duty::Guard => "雾汀战事未平，奉命守山。",
+                Duty::Haul => "正往药库押送粮草，脚不沾地。",
+                _ => "整理药圃、洒扫山门，等候轮值。",
+            };
+            let recruit_hint = if id.starts_with("adept.") && s.war_days == 0 {
+                "本门弟子可往北面藏经阁换卷，拜师请等开山后去雾汀谷。"
+            } else {
+                ""
+            };
+            let text = format!(
+                "{} · {}，主修《{}》。今日差事：{}。{}{}",
+                p.name, stage, manual, task, flavor, recruit_hint
+            );
+            rows.push((
+                DomainEntity(1_200_000_000 + index as u64),
+                Position(tile_center(pos)),
+                Interactable {
+                    id: if id.starts_with("adept.") {
+                        id.clone()
+                    } else {
+                        format!("disciple.{id}")
+                    },
+                    kind: "sign".into(),
+                    label: format!("{} · {}", prefix, p.name),
+                    text,
+                    target_map: None,
+                    target_pos: None,
+                },
+            ));
+        } else if duty == Duty::Envoy && hall.alliance != home.alliance {
+            let pos = GUEST_POSTS
+                .iter()
+                .copied()
+                .find(|p| !used.contains(p))
+                .unwrap_or(GUEST_POSTS[index % GUEST_POSTS.len()]);
+            used.push(pos);
+            let text = format!(
+                "{} · {}，主修《{}》。奉{}之命出使{}，携灵草修好。{}",
+                p.name,
+                stage,
+                manual,
+                crate::sect::name_of(site),
+                map_name,
+                if s.war_days > 0 {
+                    "两盟交战，使者暂居馆舍，静候消息。"
+                } else {
+                    "使者往来，两盟关系渐暖。"
+                }
+            );
+            rows.push((
+                DomainEntity(1_200_000_000 + index as u64),
+                Position(tile_center(pos)),
+                Interactable {
+                    id: format!("envoy.{id}"),
+                    kind: "sign".into(),
+                    label: format!("使者 · {}", p.name),
+                    text,
+                    target_map: None,
+                    target_pos: None,
+                },
+            ));
+        }
     }
-    let label = format!("值守 · {}", p.name);
-    let text = format!(
-        "{} · {}。本门弟子可往北面藏经阁换卷，拜师请等开山后去雾汀谷。",
-        p.name,
-        p.stage.label_with_realm(p.realm)
-    );
-    world.spawn((
-        DomainEntity(1_200_000_000),
-        Position(tile_center([19, 16])),
-        Interactable {
-            id,
-            kind: "sign".into(),
-            label,
-            text,
-            target_map: None,
-            target_pos: None,
-        },
-    ));
+    for row in rows {
+        world.spawn(row);
+    }
 }

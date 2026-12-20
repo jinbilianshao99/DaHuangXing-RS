@@ -55,7 +55,7 @@ fn new_game_initial_state() {
     assert_eq!(view.player.karma, 0);
     assert_eq!(view.inventory.len(), 2);
     assert_eq!(view.skills.len(), 8);
-    assert_eq!(view.player.techniques.len(), 7);
+    assert_eq!(view.player.techniques.len(), 9);
     assert_eq!(view.quests.len(), 1);
     assert_eq!(view.quests[0].state, QuestState::Available);
     assert!(!view.flags.in_combat);

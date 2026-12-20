@@ -862,40 +862,50 @@ pos = [76, 31]
 id = "map.wuting"
 name = "雾汀谷"
 desc = "溪南采药，东滩取石，过桥寻访散修遗迹。"
-width = 40
-height = 30
+width = 56
+height = 40
 tile_size_px = 32
 tiles = [
-  "RTTRTRTTRTRTRTTRTRTTTTRTRTTRTRTRTTRTRTTR",
-  "TRTTRTRTRTRTTTTRTRTRTRTTTTRTRTRTRTTRTRTR",
-  "RTf.f.f......,.,.,::.,.T.R.T.R.f.f.f.fTT",
-  "TR.R.#####.,.,.,..::..f.f.f.#####.R.T.RT",
-  "RT,.,#####.T.,....::,.R.,..f#####,.,..RT",
-  "TR..f#####.R.,..f.::,..f.R..#####~.f.TTT",
-  "RT.R.::f::.f.R..f.f:.,.,f.T.:::::~~~~.TR",
-  "TTR..:::::,..T..,.::.,f.,..R:::::~~~~~RR",
-  "TR..f:::::T..R..,.s:..,..,f.:::::~~~~~RT",
-  "TT,f..R.==f..T..sssss..R..,==~~~~~~~~~TT",
-  "TR~~~R..==~~~~~sssssss~~~f.==~~~~~~~~~TT",
-  "RT~~~~~~==~~~~~sssssss~~~~~==~~~~~~~~~TR",
-  "TT~~~~~~==~~~~sssssssss~~~~==~~~~~~~~~RR",
-  "RT~~~~~~==~~~~~sssssss~~~~~==~~~~~~~~~RT",
-  "TT~~~~~~==~~~~~sssssss~~~~~==~~~~~~~~~TT",
-  "RRf..~~~==RTf..~sssss,ff.~~==~,TR~.~~~TT",
-  "TT....,,==Rff.....s:..,,TTf==........,RR",
-  "RRRTRTRffff.......::......f..,,,,RTRTRRR",
-  "TT................::.............f....TT",
-  "TT.........hhh...hhhff,hhh,,,,,.......TT",
-  "TRf,,,:::::::::::::::::::::::f::::,,,,TT",
-  "TT...ff,,,......f,::......f,,,......ffRR",
-  "RR,.....f,,....f,,::...f,,....ff,,....TR",
-  "TT.fR....ff,...f,,::.fTf....R,....fR..TT",
-  "RR...R,...f,...f,.::f,...fR,...T,...R,TT",
-  "TTT,..f,...R...f,.::,...R,..fR...T,..fRT",
-  "RT.f,..f,..f,..,,.::...R...T..fR..f,..RR",
-  "TR,..R..R..f,..,..::..R..f,..T..f,..R.TR",
-  "RTRRTTRTTRTTRTTRTTRTTRTTRTTRTTRRTRRTTRTT",
-  "TRTTRTRTTRTTRTTRTTRTRRTRTTRTTRTTRTTRTRTT",
+  "RTTRTRTTRTRTRTTRTRTTTTRTRTTRTRTRTTRTRTTRTRTRTTRTRTTTTRTR",
+  "TRTTRTRTRTRTTTTRTRTRTRTTTTRTRTRTRTTRTRTRTRTTTTRTRTRTRTTT",
+  "RTf.f.f...:..,.,.,.,.R.T:,.,.,.f.f.f.f....:.,.,.,.,.R.RT",
+  "TR.R.T#####,.,.,..#####.:.f.f.,.T.#####.,.:.,.#####..fTR",
+  "RT,.,.#####T.,....#####.:..f.f.,.,#####.R.:.,.#####T.RTR",
+  "TR..f.#####R.,..f.#####f:,..f.,.,.#####,..:.,.#####,..RT",
+  "RT.R.,#####f.R..f.#####,:.,..f.,..#####R..:.R.#####.T.TR",
+  "TTR..f##f##..T..T.##f##.:..,..,..R##f##f.,:.T.##f##.,fTR",
+  "TR..f.:::::..R..T.:::::.:,f.,f.,f.:::::..T:.R.:::::..,TT",
+  "TT,f..:::::..T..,f:::::R:.,f..,..,:::::.,f:.T.:::::R..RT",
+  "TR~~sss::::.~~~~~~:::::.~~sssss.T.:::::~~~:,R.::::sss~TR",
+  "RT~~sss::::~~~~~~~:::::~~~sssss~~~:::::~~~~~~~::::sss~TT",
+  "TT~~sss::::~~~~~~~:::::~~~sssss~~~:::::~~~~~~~::::sss~RT",
+  "RT~~sss::::~~~~~~~:::::~~~sssss~~~:::::~~~~~~~::::sss~TR",
+  "TT~~sss::::~~~~~~~:::::~~~sssss~~~:::::~~~~~~~::::sss~TT",
+  "RR~~~~:::::~~~~~~~:::::~~~~~~~~~~~:::::~~~~~~~:::::~~~RT",
+  "TT....:::::~f.....:::::~:,ff..~~~~:::::,,,~~~~:::::..,RR",
+  "RR,,,,:::::.......:::::.:....,,,,,:::::fff:...:::::...TT",
+  "TT....:::::=......:::::===........:::::..===..:::::...TT",
+  "TT....:::::=......:::::===,,,,,...:::::..===..:::::ff,RR",
+  "TRf,:::::===:::::::::::===:::::::::::::::===:::::::,,,TT",
+  "TT...ff,,===....f,,,...===f,,,......ff,,,===...f,,,...TT",
+  "RR,.....f===...f,,,....===.....f,,.....f,===..f,,,....RR",
+  "TT.f,....f:,...f,,...f,,:...,,....f,....f,:...f,,...f,RT",
+  "RR...,,...:,f..f,...f,..:f,,...,,...,,...f:.f.f,...f,.TT",
+  "TTT,..f,..:R...f,..fT...:,..f,...T,..f,...:...f,..fT..TR",
+  "RT.f,..f,.:f,..R,..T...R:..,..f,..f,..f,..:,..R,..T...RT",
+  "TR,..Rhhhh:f,..Thhhh..R.:f,..,hhhh..R..R..:,hhhh.f,..RTT",
+  "RTf,..hhhh:.T..Rhhhh.R..:..f,.hhhh,..,..R.:Thhhh.T..R.TR",
+  "TR..,.hhhh:.T..Thhhhf,.f:.,..,hhhh.,.f,.f.:Thhhh.,.f,.RT",
+  "TTT.ffhhhh:.f..RhhhhR..,:,..,.hhhh.f,.T..,:fhhhhf..f..RT",
+  "RT.R.fhhhh:.f..,hhhh,.T.:..,.,hhhhR.f..,.R:fhhhhR..,.TTR",
+  "TR..,.hhhh:....,hhhh.f..:.,.,.hhhh.,.R.T.f:.hhhhT.R.f.TT",
+  "RTf.f.f...:..,.,.,.,.R.T:,.,.,.f.f.f.f....:.,.,.,.,.R.RT",
+  "TR.R.T.R.,:,.,.,..f...f.:.f.f.,.T.R.T.f.,.:.,.,......fTR",
+  "RT,.,..f.R:T.,....f.T.R.:..f.f.,.,.,..f.R.:.,....f.T.RTR",
+  "TR..f.T.,.:R.,..f.R.,..f:,..f.,.,..f.T.,..:.,..f.R.,..RT",
+  "RT.R.,..R.:f.R..f.,..T.,:.,..f.,..R.,..R..:.R..f.,..T.TR",
+  "TTRTTRTRRTRTTRTTRTTRTTRTRTTRTTRTTRTTRTRRTRTTRTTRTTRTTRTR",
+  "TRTTRTTRTTRTTRTTRTTRTTRTTRRTRRTTRTTRTTRTTRTTRTTRTTRTTRTT",
 ]
 spawn = [18, 24]
 [maps.legend]
@@ -928,115 +938,161 @@ spawn = [18, 24]
 "H" = "counter"
 "h" = "herbs"
 [[maps.interactables]]
-id = "sect.jianhe"
-kind = "sign"
-label = "青玄剑宗 · 陆停云"
-pos = [8, 7]
-text = "石阶上立着一名负剑青年。"
-[[maps.interactables]]
-id = "sect.bailu"
-kind = "sign"
-label = "百草灵谷 · 沈青萝"
-pos = [30, 7]
-text = "药香里传来翻动书页的声音。"
-[[maps.interactables]]
 id = "portal.wuting.home"
 kind = "portal"
 label = "返回石灯渡"
-pos = [18, 25]
+pos = [28, 35]
 target_map = "map.shidengdu"
 target_pos = [36, 18]
 [[maps.interactables]]
 id = "gather.west"
 kind = "gather"
 label = "溪畔灵草"
-pos = [12, 20]
+pos = [8, 26]
 harvest = { item = "item.spirit_herb", qty = 3, regrow_minutes = 360 }
 [[maps.interactables]]
 id = "gather.south"
 kind = "gather"
 label = "露叶灵草"
-pos = [18, 20]
+pos = [18, 27]
 harvest = { item = "item.spirit_herb", qty = 3, regrow_minutes = 360 }
 [[maps.interactables]]
 id = "gather.east"
 kind = "gather"
 label = "石隙灵草"
-pos = [24, 20]
+pos = [44, 27]
 harvest = { item = "item.spirit_herb", qty = 3, regrow_minutes = 360 }
 [[maps.interactables]]
 id = "gather.quartz"
 kind = "gather"
 label = "山泉灵晶"
-pos = [29, 20]
+pos = [51, 12]
 harvest = { item = "item.spirit_stone", qty = 1, regrow_minutes = 1440 }
 [[maps.interactables]]
 id = "gather.north"
 kind = "gather"
 label = "百年药丛"
-pos = [7, 6]
+pos = [5, 12]
 harvest = { item = "item.spirit_herb", qty = 5, regrow_minutes = 1440 }
+[[maps.interactables]]
+id = "gather.grove"
+kind = "gather"
+label = "南麓灵草坡"
+pos = [30, 31]
+harvest = { item = "item.spirit_herb", qty = 4, regrow_minutes = 720 }
+[[maps.interactables]]
+id = "gather.spring"
+kind = "gather"
+label = "泉眼灵晶"
+pos = [28, 12]
+harvest = { item = "item.spirit_stone", qty = 2, regrow_minutes = 1800 }
 [[maps.interactables]]
 id = "stele.wuting"
 kind = "sign"
 label = "散修遗刻"
-pos = [18, 6]
-text = "“我困在九层整整十二年，耗干一袋灵石才知，是心法走到了尽头。” 石壁下压着一页旧笺，画着溪心石台。台上灵气是谷外的两倍，最宜闭关。"
+pos = [28, 8]
+text = "“四宗分治雾汀，灵脉之争从未停歇。我困在九层整整十二年，才知是心法走到了尽头。” 石壁下压着一页旧笺，画着溪心石台。"
 [[maps.interactables]]
 id = "altar.wuting"
 kind = "sign"
 label = "洗髓台 · 灵气两倍"
-pos = [18, 12]
+pos = [28, 12]
 text = "石台下的泉眼连着一条小灵脉。站在台上按 C，灵草与丹药在此炼化的修为翻倍。"
 [[maps.interactables]]
 id = "portal.jianhe"
 kind = "portal"
 label = "上山 · 青玄剑宗"
-pos = [6, 8]
+pos = [8, 8]
 target_map = "map.jianhe"
-target_pos = [16, 20]
+target_pos = [22, 28]
+[[maps.interactables]]
+id = "sect.jianhe"
+kind = "sign"
+label = "青玄剑宗 · 接引弟子"
+pos = [10, 8]
+text = "开山收徒，炼气以上可报名。"
+[[maps.interactables]]
+id = "portal.tiangong"
+kind = "portal"
+label = "上山 · 天工阁"
+pos = [20, 8]
+target_map = "map.tiangong"
+target_pos = [22, 28]
+[[maps.interactables]]
+id = "sect.tiangong"
+kind = "sign"
+label = "天工阁 · 接引弟子"
+pos = [22, 8]
+text = "开山收徒，炼气以上可报名。"
 [[maps.interactables]]
 id = "portal.bailu"
 kind = "portal"
 label = "上山 · 百草灵谷"
-pos = [32, 8]
+pos = [36, 8]
 target_map = "map.bailu"
-target_pos = [16, 20]
+target_pos = [22, 28]
+[[maps.interactables]]
+id = "sect.bailu"
+kind = "sign"
+label = "百草灵谷 · 接引弟子"
+pos = [38, 8]
+text = "开山收徒，炼气以上可报名。"
+[[maps.interactables]]
+id = "portal.wanshou"
+kind = "portal"
+label = "上山 · 万兽山"
+pos = [48, 8]
+target_map = "map.wanshou"
+target_pos = [22, 28]
+[[maps.interactables]]
+id = "sect.wanshou"
+kind = "sign"
+label = "万兽山 · 接引弟子"
+pos = [50, 8]
+text = "开山收徒，炼气以上可报名。"
 
 [[maps]]
 id = "map.jianhe"
 name = "青玄剑宗"
 desc = "登剑坪，赴剑冢寻晶。"
-width = 33
-height = 24
+width = 44
+height = 32
 tile_size_px = 32
 tiles = [
-  "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
-  "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
-  "RR,,,,,,,,,,,#######,,,,,,,,,,,RR",
-  "RR,,###,,,,,,#######,,,,,,###,,RR",
-  "RR,,###,,,,,,#######,,,,,,###,,RR",
-  "RR,,###,,,,,,#######,,,,,,###,,RR",
-  "RR,Rsssssssssss:::sssssssssssR,RR",
-  "RR,ssssssssssss:::ssssssssssss,RR",
-  "RR,ssssssssssss:::ssssssssssss,RR",
-  "RR,,,,,,,,,,,,s:::s,,,,,,,,,,,,RR",
-  "RR,,,Rsssssssss:::sssssssssR,,,RR",
-  "RR,,,ssssssssss:::ssssssssss,,,RR",
-  "RR,,,ssssssssss:::ssssssssss,,,RR",
-  "RR,,,,,,,,,,,,s:::s,,,,,,,,,,,,RR",
-  "RR,,,,,Rsssssss:::sssssssR,,,,,RR",
-  "RR,,,,,ssssssss:::ssssssss,,,,,RR",
-  "RR,,,,,ssssssss:::ssssssss,,,,,RR",
-  "RR,,,,,,,,,,,,s:::s,,,,,,,,,,,,RR",
-  "RR,,,,,,,Rsssss:::sssssR,,,,,,,RR",
-  "RR,,,,,,,ssssss:::ssssss,,,,,,,RR",
-  "RR,,,,,,,ssssss:::ssssss,,,,,,,RR",
-  "RR,,,,,,,,,,,,,:::,,,,,,,,,,,,,RR",
-  "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
-  "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+  "############################################",
+  "#RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR#",
+  "#RRRRRRRRRRRRRRRRRRR::::RRRRRRRRRRRRRRRRRRR#",
+  "#RRRRRRRRRRRRRRRRRRR::::RRRRRRRRRRRRRRRRRRR#",
+  "#RRRRRRRRRRRRRRRRRRR::::RRRRRRRRRRRRRRRRRRR#",
+  "#RRRRRRRRRRRRRRRRRRR::::RRRRRRRRRRRRRRRRRRR#",
+  "#RRRssssooooosssssssssssssssssssooooosssRRR#",
+  "#RRsssss#####sssssssssssssssssss#####ssssRR#",
+  "#RRRRRRR#####RRRRRRR::::RRRRRRRR#####RRRRRR#",
+  "#RRRRRRR#####RRRRRRR::::RRRRRRRR#####RRRRRR#",
+  "#RRRRRRR#####RRRRRRR::::RRRRRRRR#####RRRRRR#",
+  "#RRRRRRRRRRRRRRRRRRR::::RRRRRRRRRRRRRRRRRRR#",
+  "#RRRRRRssssssssssssssssssssssssssssssRRRRRR#",
+  "#RRRRRssssssssssssssssssssssssssssssssRRRRR#",
+  "#RRRRRRRRRRRRRRRRRRR::::RRRRRRRRRRRRRRRRRRR#",
+  "#R::::::::::::::::::::::::::::::::::::::::R#",
+  "#R::::::::::::::::::::::::::::::::::::::::R#",
+  "#R::::::::::::::::::::::::::::::::::::::::R#",
+  "#R:::::::RssssssssssssssssssssssssR:::::::R#",
+  "#RRRRRRRRssssssssssssssssssssssssssRRRRRRRR#",
+  "#RRRRRRRRRRRRRRRRR::::::::RRRRRRRRRRRRRRRRR#",
+  "#RRRRRRRRRRRRRRRRR::::::::RRRRRRRRRRRRRRRRR#",
+  "#RRRRRRRRRWWWWWRRR::::::::RRRRWWWWWRRRRRRRR#",
+  "#RRRRRRRRRWWWWWRRR::::::::RRRRWWWWWRRRRRRRR#",
+  "#RRRRRRRRRWWWWWsssssssssssssssWWWWWRRRRRRRR#",
+  "#RRRRRRRRRWWWWWsssssssssssssssWWWWWRRRRRRRR#",
+  "#RRRRRRRRRWWWWWRRR::::::::RRRRWWWWWRRRRRRRR#",
+  "#RRRRRRRRRRRRRRRRR::::::::RRRRRRRRRRRRRRRRR#",
+  "#RRRRRRRRRRRRRRRRR::::::::RRRRRRRRRRRRRRRRR#",
+  "#RRRRRRRRRRRRRRRRR::::::::RRRRRRRRRRRRRRRRR#",
+  "#RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR#",
+  "############################################",
 ]
-spawn = [16, 20]
+spawn = [22, 28]
 [maps.legend]
 "." = "grass"
 "," = "dark_grass"
@@ -1070,62 +1126,167 @@ spawn = [16, 20]
 id = "return.jianhe"
 kind = "portal"
 label = "下山 · 雾汀谷"
-pos = [16, 21]
+pos = [22, 29]
 target_map = "map.wuting"
-target_pos = [6, 8]
+target_pos = [8, 8]
 [[maps.interactables]]
 id = "hall.jianhe"
 kind = "sign"
 label = "藏经阁 · 门务"
-pos = [16, 6]
+pos = [22, 6]
 text = "门中弟子可交药、换卷或辞别。"
 [[maps.interactables]]
 id = "gather.jianhe"
 kind = "gather"
 label = "剑冢灵晶"
-pos = [5, 8]
+pos = [6, 15]
 harvest = { item = "item.spirit_stone", qty = 1, regrow_minutes = 2880 }
 [[maps.interactables]]
 id = "record.jianhe"
 kind = "sign"
 label = "宗门风云榜"
-pos = [27, 8]
-text = "灵脉易主，弟子往来。"
+pos = [38, 15]
+text = "灵脉易主，弟子往来，四宗分治。"
+
+[[maps]]
+id = "map.tiangong"
+name = "天工阁"
+desc = "循器坊，访炉火与机括。"
+width = 44
+height = 32
+tile_size_px = 32
+tiles = [
+  "############################################",
+  "#ssssssssssssssssssssssssssssssssssssssssss#",
+  "#s..................::::..................s#",
+  "#s..................::::..................s#",
+  "#s..................::::..................s#",
+  "#s....OOO...OOO...OOO:::OOO...OOO...OOO...s#",
+  "#s....OOO...OOO...OOO:::OOO...OOO...OOO...s#",
+  "#s....OOO...OOO...OOO:::OOO...OOO...OOO...s#",
+  "#s....OOO...OOO...OOO:::OOO...OOO...OOO...s#",
+  "#s..................::::..................s#",
+  "#s....xxx...xxx...xxx:::xxx...xxx...xxx...s#",
+  "#s....xxx...xxx...xxx:::xxx...xxx...xxx...s#",
+  "#s..................::::..................s#",
+  "#s..................::::..................s#",
+  "#s..................::::..................s#",
+  "#s::::::::::::::::::::::::::::::::::::::::s#",
+  "#s::::::::::::::::::::::::::::::::::::::::s#",
+  "#s::::::::::::::::::::::::::::::::::::::::s#",
+  "#s::::::::::::::::::::::::::::::::::::::::s#",
+  "#s..................::::..................s#",
+  "#s................::::::::................s#",
+  "#s................::::::::................s#",
+  "#s......OOOOO.....::bbbbb:....OOOOO.......s#",
+  "#s......OOOOO.....::bbbbb:....OOOOO.......s#",
+  "#s......OOOOO.....::::::::....OOOOO.......s#",
+  "#s......OOOOO.....::::::::....OOOOO.......s#",
+  "#s......OOOOO.....::::::::....OOOOO.......s#",
+  "#s................::::::::................s#",
+  "#s................::::::::................s#",
+  "#s................::::::::................s#",
+  "#ssssssssssssssssssssssssssssssssssssssssss#",
+  "############################################",
+]
+spawn = [22, 28]
+[maps.legend]
+"." = "grass"
+"," = "dark_grass"
+":" = "path"
+"~" = "water"
+"T" = "tree"
+"R" = "rock"
+"#" = "wall"
+"_" = "floor"
+"=" = "bridge"
+"f" = "flower"
+"s" = "stone_floor"
+"w" = "wood_floor"
+"u" = "rug"
+"o" = "roof"
+"n" = "fence"
+"W" = "well"
+"B" = "bed"
+"A" = "table"
+"C" = "chair"
+"K" = "cabinet"
+"S" = "bookshelf"
+"O" = "stove"
+"b" = "barrel"
+"x" = "crate"
+"p" = "pot"
+"V" = "window"
+"H" = "counter"
+"h" = "herbs"
+[[maps.interactables]]
+id = "return.tiangong"
+kind = "portal"
+label = "下山 · 雾汀谷"
+pos = [22, 29]
+target_map = "map.wuting"
+target_pos = [20, 8]
+[[maps.interactables]]
+id = "hall.tiangong"
+kind = "sign"
+label = "藏经阁 · 门务"
+pos = [22, 6]
+text = "门中弟子可交药、换卷或辞别。"
+[[maps.interactables]]
+id = "gather.tiangong"
+kind = "gather"
+label = "器坊矿脉"
+pos = [6, 15]
+harvest = { item = "item.spirit_stone", qty = 1, regrow_minutes = 2160 }
+[[maps.interactables]]
+id = "record.tiangong"
+kind = "sign"
+label = "宗门风云榜"
+pos = [38, 15]
+text = "灵脉易主，弟子往来，四宗分治。"
 
 [[maps]]
 id = "map.bailu"
 name = "百草灵谷"
-desc = "循双桥采药，过花圃入阁。"
-width = 33
-height = 24
+desc = "过双桥药圃，入丹房药庐。"
+width = 44
+height = 32
 tile_size_px = 32
 tiles = [
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TT......~~~..#######..~~~......TT",
-  "TT..###.~~~..#######..~~~.###..TT",
-  "TT..###.~~~..#######..~~~.###..TT",
-  "TT..###.~~~..#######..~~~.###..TT",
-  "TT......~~~....:::....~~~......TT",
-  "TT......~~~....:::....~~~......TT",
-  "TT..hhh.===.hhh:::hhh.===.hhh..TT",
-  "TT..hhh.===.hhh:::hhh.===.hhh..TT",
-  "TT......~~~....:::....~~~......TT",
-  "TT..fff.~~~.fff:::fff.~~~.fff..TT",
-  "TT..fff.~~~.fff:::fff.~~~.fff..TT",
-  "TT......~~~....:::....~~~......TT",
-  "TT..hhh.~~~.hhh:::hhh.~~~.hhh..TT",
-  "TT..hhh.~~~.hhh:::hhh.~~~.hhh..TT",
-  "TT......===....:::....===......TT",
-  "TT......===....:::....===......TT",
-  "TT......~~~....:::....~~~......TT",
-  "TT......~~~....:::....~~~......TT",
-  "TT......~~~....:::....~~~......TT",
-  "TT......~~~....:::....~~~......TT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "############################################",
+  "#TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT#",
+  "#T..................::::..................T#",
+  "#T..................::::..................T#",
+  "#T..................::::..................T#",
+  "#T....hhh...fff...hhh:::fff...hhh...fff...T#",
+  "#T....hhh...fff...hhh:::fff...hhh...fff...T#",
+  "#T....hhh...fff...hhh:::fff...hhh...fff...T#",
+  "#T....hhh...fff...hhh:::fff...hhh...fff...T#",
+  "#T....hhh...fff...hhh:::fff...hhh...fff...T#",
+  "#T....hhh...fff...hhh:::fff...hhh...fff...T#",
+  "#T..................::::..................T#",
+  "#T..................::::..................T#",
+  "#T..................::::..................T#",
+  "#T..................::::..................T#",
+  "#T::::::::::::::::::::::::::::::::::::::::T#",
+  "#T::::::::::::::::::::::::::::::::::::::::T#",
+  "#T::::::::::::::::::::::::::::::::::::::::T#",
+  "#T::::::::::::::::::::::::::::::::::::::::T#",
+  "#T..................::::..................T#",
+  "#T......~~~.......::::::::....~~~.........T#",
+  "#T......~~~.......::::::::....~~~.........T#",
+  "#T......===.......::SSSSS:....===.........T#",
+  "#T......===.......::SSSSS:....===.........T#",
+  "#T......~~~.......::::::::....~~~.........T#",
+  "#T......~~~.......::::::::....~~~.........T#",
+  "#T......===.......::::::::....===.........T#",
+  "#T......===.......::::::::....===.........T#",
+  "#T......~~~.......::::::::....~~~.........T#",
+  "#T................::::::::................T#",
+  "#TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT#",
+  "############################################",
 ]
-spawn = [16, 20]
+spawn = [22, 28]
 [maps.legend]
 "." = "grass"
 "," = "dark_grass"
@@ -1159,24 +1320,121 @@ spawn = [16, 20]
 id = "return.bailu"
 kind = "portal"
 label = "下山 · 雾汀谷"
-pos = [16, 21]
+pos = [22, 29]
 target_map = "map.wuting"
-target_pos = [32, 8]
+target_pos = [36, 8]
 [[maps.interactables]]
 id = "hall.bailu"
 kind = "sign"
 label = "藏经阁 · 门务"
-pos = [16, 6]
+pos = [22, 6]
 text = "门中弟子可交药、换卷或辞别。"
 [[maps.interactables]]
 id = "gather.bailu"
 kind = "gather"
 label = "丹房药圃"
-pos = [5, 8]
-harvest = { item = "item.spirit_herb", qty = 3, regrow_minutes = 1440 }
+pos = [6, 15]
+harvest = { item = "item.spirit_herb", qty = 4, regrow_minutes = 1440 }
 [[maps.interactables]]
 id = "record.bailu"
 kind = "sign"
 label = "宗门风云榜"
-pos = [27, 8]
-text = "灵脉易主，弟子往来。"
+pos = [38, 15]
+text = "灵脉易主，弟子往来，四宗分治。"
+
+[[maps]]
+id = "map.wanshou"
+name = "万兽山"
+desc = "穿兽栏与图腾石阵。"
+width = 44
+height = 32
+tile_size_px = 32
+tiles = [
+  "############################################",
+  "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+  "#,,,,,,,,,,,,,,,,,,,::::,,,,,,,,,,,,,,,,,,,#",
+  "#,,,,,,,,,,,,,,,,,,,::::,,,,,,,,,,,,,,,,,,,#",
+  "#,,,,,,,,,,,,,,,,,,,::::,,,,,,,,,,,,,,,,,,,#",
+  "#,,,,,nnn,,,nnn,,,nnn:::nnn,,,nnn,,,nnn,,,,#",
+  "#,,,,,nnn,,,nnn,,,nnn:::nnn,,,nnn,,,nnn,,,,#",
+  "#,,,,,nnn,,,nnn,,,nnn:::nnn,,,nnn,,,nnn,,,,#",
+  "#,,,,,nnn,,,nnn,,,nnn:::nnn,,,nnn,,,nnn,,,,#",
+  "#,,,,,nnn,,,nnn,,,nnn:::nnn,,,nnn,,,nnn,,,,#",
+  "#,,,,,fff,,,fff,,,fff:::fff,,,fff,,,fff,,,,#",
+  "#,,,,,fff,,,fff,,,fff:::fff,,,fff,,,fff,,,,#",
+  "#,,,,,,,,,,,,,,,,,,,::::,,,,,,,,,,,,,,,,,,,#",
+  "#,,,,,,,,,,,,,,,,,,,::::,,,,,,,,,,,,,,,,,,,#",
+  "#,,,,,,,,,,,,,,,,,,,::::,,,,,,,,,,,,,,,,,,,#",
+  "#,::::::::::::::::::::::::::::::::::::::::,#",
+  "#,::::::::::::::::::::::::::::::::::::::::,#",
+  "#,::::::::::::::::::::::::::::::::::::::::,#",
+  "#,::::::::::::::::::::::::::::::::::::::::,#",
+  "#,,,,,,,,,,,,,,,,,,,::::,,,,,,,,,,,,,,,,,,,#",
+  "#,,,,,,,,,,,,,,,,,::RRRRR:,,,,,,,,,,,,,,,,,#",
+  "#,,,,,,,,,,,,,,,,,::RRRRR:,,,,,,,,,,,,,,,,,#",
+  "#,,,,,,,,,,,,,,,,,::::::::,,,,,,,,,,,,,,,,,#",
+  "#,,,,,,,,,,,,,,,,,::::::::,,,,,,,,,,,,,,,,,#",
+  "#,,,,,,,T,,,,,,,,,::::::::,,,,,,,,,,T,,,,,,#",
+  "#,,,,,,,,,,,,,,,,,::::::::,,,,,,,,,,,,,,,,,#",
+  "#,,,,,,,,,,,,,,,,,::::::::,,,,,,,,,,,,,,,,,#",
+  "#,,,,,,,,,,,,,,,,,::::::::,,,,,,,,,,,,,,,,,#",
+  "#,,,,,,,,,,,,,T,,,::::::::,,,,T,,,,,,,,,,,,#",
+  "#,,,,,,,,,,,,,,,,,::::::::,,,,,,,,,,,,,,,,,#",
+  "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+  "############################################",
+]
+spawn = [22, 28]
+[maps.legend]
+"." = "grass"
+"," = "dark_grass"
+":" = "path"
+"~" = "water"
+"T" = "tree"
+"R" = "rock"
+"#" = "wall"
+"_" = "floor"
+"=" = "bridge"
+"f" = "flower"
+"s" = "stone_floor"
+"w" = "wood_floor"
+"u" = "rug"
+"o" = "roof"
+"n" = "fence"
+"W" = "well"
+"B" = "bed"
+"A" = "table"
+"C" = "chair"
+"K" = "cabinet"
+"S" = "bookshelf"
+"O" = "stove"
+"b" = "barrel"
+"x" = "crate"
+"p" = "pot"
+"V" = "window"
+"H" = "counter"
+"h" = "herbs"
+[[maps.interactables]]
+id = "return.wanshou"
+kind = "portal"
+label = "下山 · 雾汀谷"
+pos = [22, 29]
+target_map = "map.wuting"
+target_pos = [48, 8]
+[[maps.interactables]]
+id = "hall.wanshou"
+kind = "sign"
+label = "藏经阁 · 门务"
+pos = [22, 6]
+text = "门中弟子可交药、换卷或辞别。"
+[[maps.interactables]]
+id = "gather.wanshou"
+kind = "gather"
+label = "兽栏灵草"
+pos = [6, 15]
+harvest = { item = "item.spirit_herb", qty = 3, regrow_minutes = 1080 }
+[[maps.interactables]]
+id = "record.wanshou"
+kind = "sign"
+label = "宗门风云榜"
+pos = [38, 15]
+text = "灵脉易主，弟子往来，四宗分治。"

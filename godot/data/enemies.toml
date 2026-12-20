@@ -310,3 +310,57 @@ item = "item.manual_bailu"
 min = 1
 max = 1
 chance_bp = 10000
+
+[[enemies]]
+id = "enemy.disciple_tiangong"
+name = "天工阁 · 秦墨白"
+desc = "天工阁驻守雾汀谷的传功弟子，器修精湛。"
+kind = "melee"
+element = "metal"
+max_hp = 380
+attack = 22
+defense = 9
+move_speed = 44
+radius = 320
+aggro_radius = 6000
+attack_range = 1650
+attack_cooldown_ticks = 72
+windup_ticks = 17
+recovery_ticks = 12
+damage_multiplier_bp = 11500
+copper = 0
+sin_reward = 30
+sprite = "disciple_tiangong"
+
+[[enemies.loot]]
+item = "item.manual_tiangong"
+min = 1
+max = 1
+chance_bp = 10000
+
+[[enemies]]
+id = "enemy.disciple_wanshou"
+name = "万兽山 · 陆青梧"
+desc = "万兽山驻谷传功弟子，驭兽有方。"
+kind = "melee"
+element = "wood"
+max_hp = 400
+attack = 20
+defense = 10
+move_speed = 44
+radius = 320
+aggro_radius = 6000
+attack_range = 1650
+attack_cooldown_ticks = 76
+windup_ticks = 18
+recovery_ticks = 13
+damage_multiplier_bp = 11200
+copper = 0
+sin_reward = 30
+sprite = "disciple_wanshou"
+
+[[enemies.loot]]
+item = "item.manual_wanshou"
+min = 1
+max = 1
+chance_bp = 10000

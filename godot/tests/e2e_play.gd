@@ -283,10 +283,49 @@ func _panel_kind() -> String:
 		return ""
 	return str(pn.current_kind())
 
+# 在实际地形上搜索，沿直线段输入方向键。每次换图后重新取玩家起点。
+func _walk_to(goal: Vector2i) -> void:
+	var m: Dictionary = game.map_data
+	var start := Vector2i((_player_px() / 32.0).floor())
+	var queue: Array[Vector2i] = [start]
+	var prev := {}
+	prev[start] = start
+	var cursor := 0
+	while cursor < queue.size() and not prev.has(goal):
+		var cell := queue[cursor]
+		cursor += 1
+		for step: Vector2i in [Vector2i.UP,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.DOWN]:
+			var next := cell + step
+			if prev.has(next) or next.x < 0 or next.y < 0 or next.x >= m.width or next.y >= m.height:
+				continue
+			if m.legend[m.tiles[next.y][next.x]].blocked:
+				continue
+			prev[next] = cell
+			queue.append(next)
+	if not prev.has(goal):
+		check(false,"无可行路线 %s %s → %s" % [m.id,start,goal])
+		return
+	var turns: Array[Vector2i] = [goal]
+	var at := goal
+	var direction := Vector2i.ZERO
+	while at != start:
+		var parent: Vector2i = prev[at]
+		if direction != Vector2i.ZERO and at - parent != direction:
+			turns.push_front(at)
+		direction = at - parent
+		at = parent
+	for tile in turns:
+		if not await _drive_to(_tile_px(tile),7.5,900):
+			check(false,"路段未走通 %s %s → %s" % [m.id,_player_px(),tile])
+			return
+
 func _close_panel() -> void:
 	if _panel_open():
 		await _tap_key(KEY_ESCAPE)
-		await _frames(2)
+		await _frames(5)
+		if _panel_open():
+			await _tap_key(KEY_ESCAPE)
+			await _frames(3)
 
 # ---------------------------------------------------------------------------
 # 主流程
@@ -482,13 +521,11 @@ func _run() -> void:
 	await _tap_key(KEY_G)
 	await _frames(5)
 	check(_view().get("map")=="map.wuting","北行进入雾汀谷")
-	for x in [18,12,24,29]:
-		await _drive_to(_tile_px(Vector2i(x,20)),9.0,1000)
+	for point in [Vector2i(18,27),Vector2i(8,26),Vector2i(30,31),Vector2i(44,27),Vector2i(28,12)]:
+		await _walk_to(point)
 		await _tap_key(KEY_G)
-		await _frames(4)
+		await _frames(5)
 	await _shot("22a_wuting")
-	await _drive_to(_tile_px(Vector2i(18,20)),9.0,1000)
-	await _drive_to(_tile_px(Vector2i(18,12)),9.0,1000)
 	# ---- M3 修炼：按 C 打开修炼面板 → 闭关 7 日（修为累积/自动精进）→ 关面板继续检测 ----
 	await _tap_key(KEY_C)
 	await _frames(4)
@@ -497,7 +534,13 @@ func _run() -> void:
 	var cult_before: Dictionary = _view().get("player", {}).get("cultivation", {})
 	var pts_before := int(cult_before.get("points", 0))
 	var realm_before := str(cult_before.get("label", ""))
-	var retreat_clicked := await _click_button_until("闭关 7 日", func() -> bool: return _panel_kind() == "cultivate" and (int(_view().get("player", {}).get("cultivation", {}).get("points", 0)) != pts_before or str(_view().get("player", {}).get("cultivation", {}).get("label", "")) != realm_before))
+	await _frames(45)
+	var retreat_clicked := false
+	for _round in 5:
+		retreat_clicked = await _click_button_until("闭关 7 日", func() -> bool: return _panel_kind() == "cultivate" and bool(_view().get("player", {}).get("cultivation", {}).get("is_full", false)), 20)
+		if retreat_clicked:
+			break
+		await _frames(30)
 	check(retreat_clicked, "点击「闭关 7 日」后修为推进 (before=%s %d)" % [realm_before, pts_before])
 	var cult_after: Dictionary = _view().get("player", {}).get("cultivation", {})
 	var realm_after := str(cult_after.get("label", ""))
@@ -526,6 +569,11 @@ func _run() -> void:
 	await _tap_key(KEY_C)
 	await _frames(4)
 	check(_panel_kind() == "cultivate", "回到修炼面板")
+	for _round in 5:
+		var full := await _click_button_until("闭关 7 日", func() -> bool: return _panel_kind() == "cultivate" and bool(_view().get("player", {}).get("cultivation", {}).get("is_full", false)), 20)
+		if full:
+			break
+		await _frames(30)
 	cult_after = _view().get("player", {}).get("cultivation", {})
 	can_bt = bool(cult_after.get("can_breakthrough", false))
 	check(can_bt, "换修《长春功》后修为圆满、可冲关 (label=%s full=%s block=%s)" % [str(cult_after.get("label", "")), str(cult_after.get("is_full", false)), str(cult_after.get("block_reason", null))])
@@ -556,17 +604,26 @@ func _run() -> void:
 		await _shot("25_cultivation_breakthrough_result")
 	await _close_panel()
 
-	await _drive_to(_tile_px(Vector2i(18,6)),7.0,600)
+	await _walk_to(Vector2i(28,8))
 	await _tap_key(KEY_G)
 	await _frames(4)
+	print("  DBG stele panel=", _panel_kind(), " map=", _view().get("map"), " pos=", _player_px())
 	check(_panel_kind()=="sect" and _find_button("追摹《剑河真解》 · 5 灵石") != null,"北岸散修遗刻可拓印")
 	await _close_panel()
-	await _drive_to(_tile_px(Vector2i(18,8)),6.0,250)
-	await _drive_to(_tile_px(Vector2i(30,8)),6.0,800)
-	await _drive_to(_tile_px(Vector2i(30,7)),6.0,180)
+	for wait_day in 4:
+		var ledger: Dictionary = JSON.parse_string(str(main.get_session().get_sects()))
+		if int(ledger.society.day) % 6 < 2:
+			break
+		await _tap_key(KEY_C)
+		await _frames(5)
+		await _click_button("休整一日")
+		await _frames(6)
+		await _close_panel()
+	await _walk_to(Vector2i(38,8))
 	await _shot("26_valley_halls")
 	await _tap_key(KEY_G)
 	await _frames(5)
+	print("  DBG bailu panel=", _panel_kind(), " map=", _view().get("map"), " pos=", _player_px())
 	check(_panel_kind()=="sect", "对话百草灵谷传功弟子")
 	var joined := await _click_button_until("拜入外门 · 需炼气境",func() -> bool: return _find_button("辞别师门") != null)
 	check(joined,"拜入百草灵谷")
@@ -577,18 +634,10 @@ func _run() -> void:
 		var studied := await _click_button_until("请授功法 · 3 门贡",func() -> bool: return _has_item(_view().get("inventory",[]),"item.manual_bailu"))
 		check(studied,"交药换贡并领取百露丹经")
 	await _close_panel()
-	await _drive_to(_tile_px(Vector2i(30,8)),6.0,180)
-	await _drive_to(_tile_px(Vector2i(32,8)),6.0,180)
-	await _visit_sect("bailu")
-	await _drive_to(_tile_px(Vector2i(18,8)),6.0,800)
-	var west := [Vector2i(18,2),Vector2i(10,2),Vector2i(10,7),Vector2i(6,7),Vector2i(6,8)]
-	for point in west:
-		await _drive_to(_tile_px(point),5.0,480)
-	await _visit_sect("jianhe")
-	west.reverse()
-	for point in west:
-		await _drive_to(_tile_px(point),5.0,480)
-	await _drive_to(_tile_px(Vector2i(18,25)),9.0,1000)
+	for branch in [["wanshou",48],["bailu",36],["tiangong",20],["jianhe",8]]:
+		await _walk_to(Vector2i(branch[1],8))
+		await _visit_sect(branch[0])
+	await _walk_to(Vector2i(28,35))
 	await _tap_key(KEY_G)
 	await _frames(5)
 	check(_view().get("map")=="map.shidengdu","返回村庄")
@@ -1202,14 +1251,14 @@ func _visit_sect(key: String) -> void:
 	check(_view().get("map")=="map."+key,"进入山门 "+key)
 	if _view().get("map")!="map."+key:
 		return
-	await _drive_to(_tile_px(Vector2i(16,10)),6.0,500)
+	await _walk_to(Vector2i(22,10))
 	await _shot("28_"+key)
-	await _drive_to(_tile_px(Vector2i(16,6)),6.0,250)
+	await _walk_to(Vector2i(22,6))
 	await _tap_key(KEY_G)
 	await _frames(5)
 	check(_panel_kind()=="sect" and _find_button("拜入外门 · 需炼气境")==null,"藏经阁不接收新弟子")
 	await _close_panel()
-	await _drive_to(_tile_px(Vector2i(16,20)),6.0,700)
+	await _walk_to(Vector2i(22,29))
 	await _tap_key(KEY_G)
 	await _frames(5)
 	check(_view().get("map")=="map.wuting","下山返回雾汀谷 "+key)

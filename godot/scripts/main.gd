@@ -78,7 +78,7 @@ func _run_selftest(data_dir: String) -> void:
 	var p0: Dictionary = v0.get("player", {})
 	var p1: Dictionary = v1.get("player", {})
 	var ok: bool = str(v1.get("map", "")) == "map.shidengdu" \
-		and sects.get("halls", {}).size() == 2 \
+		and sects.get("halls", {}).size() == 4 \
 		and _parse_dict(session.get_sects()) == sects \
 		and ResourceLoader.exists("res://assets/dahuang/village.png") \
 		and ResourceLoader.exists("res://assets/dahuang/residents.png") \

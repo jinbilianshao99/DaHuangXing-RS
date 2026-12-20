@@ -65,21 +65,24 @@ fn build_schedule() -> Schedule {
 }
 
 impl Game {
-    /// Only shipped, additive map upgrades are accepted. All old positions and IDs remain valid.
+    /// 旧版官方内容的显式迁移白名单：0.7/0.8 存档可读入后续内容；新内容摘要不匹配仍拒绝。
     pub fn accepts_content(registry: &ContentRegistry, data: &SaveData) -> bool {
         const V070: &str = "9a09f3a5f252b7bcd1631649090cdc3fa7f9768c348ba3370bdb4787921dacf0";
         const V080: &str = "be6553d736799e434c3959579cc2db72a81ee41b2b5d130d107d7d65925c92cf";
         const V090: &str = "2559cf7d0eba74e743de4a61ed640fe5b742f795c939332c5d7e4b19cc2bcf04";
+        const FOUR: &str = "38b765fd6944bb90b7a86bf386534b9f636ba1a257f3a36309e7a2a94313dbe9";
+        const CURRENT: &str = "f4df3f1817dffd0723a41c968cf1ed90a28fb55fbb0dcc805d6f189f2f2bd68d";
+        if registry.digest != CURRENT {
+            return data.content_digest == registry.digest;
+        }
         data.content_digest == registry.digest
-            || (registry.digest == V090
-                && data.game_version == "0.8.0"
-                && data.content_digest == V080)
+            || (data.game_version == "0.9.0" && matches!(data.content_digest.as_str(), V090 | FOUR))
             || (data.game_version == "0.7.0"
                 && data.content_digest == V070
-                && matches!(registry.digest.as_str(), V080 | V090)
                 && data.village.is_none()
                 && data.harvest_until.is_empty()
                 && data.sects == Default::default())
+            || (data.game_version == "0.8.0" && data.content_digest == V080)
     }
 
     /// Create a fresh world for the given character profile.
@@ -254,8 +257,34 @@ impl Game {
             data.world_minute,
             data.village.as_ref(),
         )?);
+        let mut ledger = data.sects.clone();
+        let legacy_maps = data.content_digest != registry.digest
+            && matches!(data.game_version.as_str(), "0.8.0" | "0.9.0")
+            && ledger.halls.len() == 2;
+        if legacy_maps {
+            let initial = crate::society::roster(
+                &registry,
+                data.world_minute / dhx_model::save::MINUTES_PER_DAY,
+            );
+            for key in ["tiangong", "wanshou"] {
+                ledger.halls.insert(
+                    format!("sect.{key}"),
+                    dhx_model::save::Hall {
+                        herbs: 6,
+                        ..Default::default()
+                    },
+                );
+                if !ledger.society.people.is_empty() {
+                    let id = format!("adept.{key}");
+                    ledger
+                        .society
+                        .people
+                        .insert(id.clone(), initial.people[&id].clone());
+                }
+            }
+        }
         world.insert_resource(crate::sect::Sects::restore(
-            data.sects.clone(),
+            ledger,
             &registry,
             data.world_minute / dhx_model::save::MINUTES_PER_DAY,
         )?);
@@ -440,7 +469,18 @@ impl Game {
             .spawn((
                 DomainEntity(EntityId::PLAYER.raw()),
                 PlayerTag,
-                Position(data.player.pos),
+                Position(
+                    if legacy_maps
+                        && matches!(
+                            map_def.id.as_str(),
+                            "map.wuting" | "map.jianhe" | "map.bailu"
+                        )
+                    {
+                        tile_center(map_def.spawn)
+                    } else {
+                        data.player.pos
+                    },
+                ),
                 Facing(data.player.facing),
                 Vitals {
                     hp: if data

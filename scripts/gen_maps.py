@@ -449,51 +449,63 @@ NPCS_INN = [{
     ],
 }]
 
-# 雾汀谷：南岸药畦、溪中石台、北岸残碑。河面仅桥可过。
-valley = new_grid(40, 30, '.')
-for y in range(30):
-    for x in range(40):
+# 雾汀谷：南岸药畦、溪中石台、北岸四宗山门与散修遗迹。河面仅桥可过。
+valley = new_grid(56, 40, '.')
+for y in range(40):
+    for x in range(56):
         k = (x * 13 + y * 17 + x * y) % 31
-        if min(x, y, 39-x, 29-y) <= 1:
+        if min(x, y, 55-x, 39-y) <= 1:
             valley[y][x] = 'R' if k < 12 else 'T'
-        elif (x-18)**2 + (y-12)**2 < 17:
-            valley[y][x] = 's'
-        elif 10 + (x//5)%2 <= y <= 14 + (x//5)%2 or (x-33)**2 + (y-10)**2 <= 25:
+        elif 10 + (x//6)%2 <= y <= 15 + (x//6)%2:
             valley[y][x] = '~'
-        elif x in (18, 19) or y == 20 and 6 <= x <= 33:
+        elif x in (10, 24, 42) or y == 20 and 4 <= x <= 50:
             valley[y][x] = ':'
         elif k < 4:
             valley[y][x] = 'f'
-        elif k < 9 and (y < 18 or y > 22) and abs(x-18) > 3:
+        elif k < 9 and (y < 16 or y > 24) and abs(x-28) > 3:
             valley[y][x] = 'T' if k % 2 else 'R'
         elif k < 13:
             valley[y][x] = ','
-for x in (8, 27):
-    fill_rect(valley, x, 9, x+1, 16, '=')
-for x in (12, 18, 24):
-    fill_rect(valley, x-1, 19, x+1, 19, 'h')
-for x,y in [(18,6),(7,6),(33,18),(29,20),(11,16),(10,23),(15,23),(23,23),(26,17),(30,22)]:
+for x in (10, 24, 42):
+    fill_rect(valley, x-1, 18, x+1, 22, '=')
+# 北岸四宗山门道路
+for x in (8, 20, 36, 48):
+    fill_rect(valley, x-2, 3, x+2, 7, '#')
+    fill_rect(valley, x-2, 8, x+2, 19, ':')
+    valley[7][x] = 'f'
+# 南岸药田与石台
+for x in (6, 16, 30, 44):
+    fill_rect(valley, x, 27, x+3, 32, 'h')
+for x,y in [(28,12),(5,12),(51,12),(5,30),(51,30),(18,34),(38,34),(12,24),(44,24)]:
     valley[y][x] = 'f'
-for x in (7, 30):
-    fill_rect(valley, x-2, 3, x+2, 5, '#')
-    fill_rect(valley, x-2, 6, x+2, 8, ':')
-valley[6][7] = 'f'
+for x in (5, 51):
+    fill_rect(valley, x-1, 10, x+1, 14, 's')
+fill_rect(valley, 26, 10, 30, 14, 's')
 VALLEY = [
-    {'id': 'sect.jianhe', 'kind': 'sign', 'label': '青玄剑宗 · 陆停云', 'pos': (8, 7), 'text': '石阶上立着一名负剑青年。'},
-    {'id': 'sect.bailu', 'kind': 'sign', 'label': '百草灵谷 · 沈青萝', 'pos': (30, 7), 'text': '药香里传来翻动书页的声音。'},
-    {'id': 'portal.wuting.home', 'kind': 'portal', 'label': '返回石灯渡', 'pos': (18, 25), 'target_map': 'map.shidengdu', 'target_pos': (36, 18)},
-    {'id': 'gather.west', 'kind': 'gather', 'label': '溪畔灵草', 'pos': (12, 20), 'harvest': ('item.spirit_herb', 3, 360)},
-    {'id': 'gather.south', 'kind': 'gather', 'label': '露叶灵草', 'pos': (18, 20), 'harvest': ('item.spirit_herb', 3, 360)},
-    {'id': 'gather.east', 'kind': 'gather', 'label': '石隙灵草', 'pos': (24, 20), 'harvest': ('item.spirit_herb', 3, 360)},
-    {'id': 'gather.quartz', 'kind': 'gather', 'label': '山泉灵晶', 'pos': (29, 20), 'harvest': ('item.spirit_stone', 1, 1440)},
-    {'id': 'gather.north', 'kind': 'gather', 'label': '百年药丛', 'pos': (7, 6), 'harvest': ('item.spirit_herb', 5, 1440)},
-    {'id': 'stele.wuting', 'kind': 'sign', 'label': '散修遗刻', 'pos': (18, 6), 'text': '“我困在九层整整十二年，耗干一袋灵石才知，是心法走到了尽头。” 石壁下压着一页旧笺，画着溪心石台。台上灵气是谷外的两倍，最宜闭关。'},
-    {'id': 'altar.wuting', 'kind': 'sign', 'label': '洗髓台 · 灵气两倍', 'pos': (18, 12), 'text': '石台下的泉眼连着一条小灵脉。站在台上按 C，灵草与丹药在此炼化的修为翻倍。'},
+    {'id': 'portal.wuting.home', 'kind': 'portal', 'label': '返回石灯渡', 'pos': (28, 35), 'target_map': 'map.shidengdu', 'target_pos': (36, 18)},
+    {'id': 'gather.west', 'kind': 'gather', 'label': '溪畔灵草', 'pos': (8, 26), 'harvest': ('item.spirit_herb', 3, 360)},
+    {'id': 'gather.south', 'kind': 'gather', 'label': '露叶灵草', 'pos': (18, 27), 'harvest': ('item.spirit_herb', 3, 360)},
+    {'id': 'gather.east', 'kind': 'gather', 'label': '石隙灵草', 'pos': (44, 27), 'harvest': ('item.spirit_herb', 3, 360)},
+    {'id': 'gather.quartz', 'kind': 'gather', 'label': '山泉灵晶', 'pos': (51, 12), 'harvest': ('item.spirit_stone', 1, 1440)},
+    {'id': 'gather.north', 'kind': 'gather', 'label': '百年药丛', 'pos': (5, 12), 'harvest': ('item.spirit_herb', 5, 1440)},
+    {'id': 'gather.grove', 'kind': 'gather', 'label': '南麓灵草坡', 'pos': (30, 31), 'harvest': ('item.spirit_herb', 4, 720)},
+    {'id': 'gather.spring', 'kind': 'gather', 'label': '泉眼灵晶', 'pos': (28, 12), 'harvest': ('item.spirit_stone', 2, 1800)},
+    {'id': 'stele.wuting', 'kind': 'sign', 'label': '散修遗刻', 'pos': (28, 8), 'text': '“四宗分治雾汀，灵脉之争从未停歇。我困在九层整整十二年，才知是心法走到了尽头。” 石壁下压着一页旧笺，画着溪心石台。'},
+    {'id': 'altar.wuting', 'kind': 'sign', 'label': '洗髓台 · 灵气两倍', 'pos': (28, 12), 'text': '石台下的泉眼连着一条小灵脉。站在台上按 C，灵草与丹药在此炼化的修为翻倍。'},
 ]
-for key, x, title in [('jianhe', 6, '青玄剑宗'), ('bailu', 32, '百草灵谷')]:
+SECT_PORTALS = [
+    ('jianhe', 8, '青玄剑宗'),
+    ('tiangong', 20, '天工阁'),
+    ('bailu', 36, '百草灵谷'),
+    ('wanshou', 48, '万兽山'),
+]
+for key, x, title in SECT_PORTALS:
     VALLEY.append(dict(id='portal.'+key, kind='portal', label='上山 · '+title,
-                       pos=(x,8), target_map='map.'+key, target_pos=(16,20)))
-check(valley, 40, 30, (18,24), [(it['id'], it['pos']) for it in VALLEY], 'wuting')
+                       pos=(x,8), target_map='map.'+key, target_pos=(22,28)))
+    VALLEY.append(dict(id='sect.'+key, kind='sign', label=title+' · 接引弟子',
+                       pos=(x+2,8), text='开山收徒，炼气以上可报名。'))
+    valley[8][x] = ':'
+check(valley, 56, 40, (28,35), [(it['id'], it['pos']) for it in VALLEY], 'wuting')
 rows_valley = [''.join(row) for row in valley]
 
 emit_map('map.shidengdu', '石灯渡', '凡人界东隅小村，临黑风林而居。屋舍可入，村民各有生计。', rows_v, SPAWN_V, NPCS_V, INTERACTABLES_V)
@@ -506,39 +518,58 @@ emit_map('map.heifenglin', '黑风林', '妖兽盘踞的密林，越往深处妖
 
 emit_map('map.wuting', '雾汀谷', '溪南采药，东滩取石，过桥寻访散修遗迹。', rows_valley, (18,24), [], VALLEY)
 
-# 剑坪沿中轴登阶，药谷以双桥通往两岸药圃。
-for key, x, title in [('jianhe', 6, '青玄剑宗'), ('bailu', 32, '百草灵谷')]:
-    sword = key == 'jianhe'
-    g = new_grid(33, 24, 'R' if sword else 'T')
-    fill_rect(g, 2, 2, 30, 21, ',' if sword else '.')
-    if sword:
-        for y in (6, 10, 14, 18):
-            fill_rect(g, y//2, y, 32-y//2, y+2, 's')
-            for i in (y//2, 32-y//2):
-                g[y][i] = 'R'
-        fill_rect(g, 14, 6, 18, 20, 's')
+# 四座山门：各自有登阶道、藏经阁、资源点与风云榜。44×32，比旧山门更开阔。
+SECT_THEMES = {
+    'jianhe': ('青玄剑宗', '登剑坪，赴剑冢寻晶。', 'R', '剑冢灵晶', ('item.spirit_stone', 1, 2880)),
+    'tiangong': ('天工阁', '循器坊，访炉火与机括。', 's', '器坊矿脉', ('item.spirit_stone', 1, 2160)),
+    'bailu': ('百草灵谷', '过双桥药圃，入丹房药庐。', 'T', '丹房药圃', ('item.spirit_herb', 4, 1440)),
+    'wanshou': ('万兽山', '穿兽栏与图腾石阵。', ',', '兽栏灵草', ('item.spirit_herb', 3, 1080)),
+}
+for key, (title, desc, base, gather_label, harvest) in SECT_THEMES.items():
+    W3, H3 = 44, 32
+    g = new_grid(W3, H3, base)
+    for x in range(W3):
+        g[0][x] = '#'; g[H3-1][x] = '#'
+    for y in range(H3):
+        g[y][0] = '#'; g[y][W3-1] = '#'
+    fill_rect(g, 2, 2, W3-3, H3-3, '.' if base not in ('R', ',') else base)
+    fill_rect(g, 20, 2, 23, H3-3, ':')          # 中轴登阶道
+    fill_rect(g, 2, 15, W3-3, 18, ':')          # 环山道
+    fill_rect(g, 18, 20, 25, H3-3, ':')
+    if key == 'jianhe':
+        for y in (6, 12, 18, 24):
+            fill_rect(g, y//2, y, 43-y//2, y+1, 's')
+            g[y][y//2] = 'R'; g[y][43-y//2] = 'R'
+        fill_rect(g, 8, 6, 12, 10, '#'); fill_rect(g, 8, 6, 12, 6, 'o')
+        fill_rect(g, 32, 6, 36, 10, '#'); fill_rect(g, 32, 6, 36, 6, 'o')
+        fill_rect(g, 10, 22, 14, 26, 'W'); fill_rect(g, 30, 22, 34, 26, 'W')
+    elif key == 'tiangong':
+        for x in (6, 12, 18, 24, 30, 36):
+            fill_rect(g, x, 5, x+2, 8, 'O'); fill_rect(g, x, 10, x+2, 11, 'x')
+        fill_rect(g, 8, 22, 12, 26, 'O'); fill_rect(g, 30, 22, 34, 26, 'O')
+        fill_rect(g, 20, 22, 24, 23, 'b')
+    elif key == 'bailu':
+        for x in (6, 12, 18, 24, 30, 36):
+            fill_rect(g, x, 5, x+2, 10, 'h' if x % 4 else 'f')
+        for x in (8, 30):
+            fill_rect(g, x, 20, x+2, 28, '~'); fill_rect(g, x, 22, x+2, 23, '='); fill_rect(g, x, 26, x+2, 27, '=')
+        fill_rect(g, 20, 22, 24, 23, 'S')
     else:
-        for i in (8,22):
-            fill_rect(g, i, 2, i+2, 21, '~')
-            for y in (8,16):
-                fill_rect(g, i, y, i+2, y+1, '=')
-        for i in (4,26,12,18):
-            for y in (8,11,14):
-                fill_rect(g,i,y,i+2,y+1,'h' if y != 11 else 'f')
-    fill_rect(g, 13, 2, 19, 5, '#')
-    fill_rect(g, 15, 6, 17, 21, ':')
-    for i in (4,26):
-        fill_rect(g,i,3,i+2,5,'#')
+        for x in (6, 12, 18, 24, 30, 36):
+            fill_rect(g, x, 5, x+2, 9, 'n'); fill_rect(g, x, 10, x+2, 11, 'f')
+        fill_rect(g, 20, 20, 24, 21, 'R')
+        for x,y in [(8,24),(36,24),(14,28),(30,28)]:
+            g[y][x] = 'T'
+    valley_x = next(v for k2, v, _t in SECT_PORTALS if k2 == key)
     sites = [
-        dict(id='return.'+key,kind='portal',label='下山 · 雾汀谷',pos=(16,21),target_map='map.wuting',target_pos=(x,8)),
-        dict(id='hall.'+key,kind='sign',label='藏经阁 · 门务',pos=(16,6),text='门中弟子可交药、换卷或辞别。'),
-        dict(id='gather.'+key,kind='gather',label='剑冢灵晶' if sword else '丹房药圃',pos=(5,8),
-             harvest=('item.spirit_stone',1,2880) if sword else ('item.spirit_herb',3,1440)),
-        dict(id='record.'+key,kind='sign',label='宗门风云榜',pos=(27,8),text='灵脉易主，弟子往来。')]
-    check(g,33,24,(16,20),[(it['id'],it['pos']) for it in sites],key)
-    emit_map('map.'+key,title,'登剑坪，赴剑冢寻晶。' if sword else '循双桥采药，过花圃入阁。',[''.join(r) for r in g],(16,20),[],sites)
+        dict(id='return.'+key,kind='portal',label='下山 · 雾汀谷',pos=(22,29),target_map='map.wuting',target_pos=(valley_x,8)),
+        dict(id='hall.'+key,kind='sign',label='藏经阁 · 门务',pos=(22,6),text='门中弟子可交药、换卷或辞别。'),
+        dict(id='gather.'+key,kind='gather',label=gather_label,pos=(6,15),harvest=harvest),
+        dict(id='record.'+key,kind='sign',label='宗门风云榜',pos=(38,15),text='灵脉易主，弟子往来，四宗分治。')]
+    check(g,W3,H3,(22,28),[(it['id'],it['pos']) for it in sites],key)
+    emit_map('map.'+key,title,desc,[''.join(r) for r in g],(22,28),[],sites)
 
 with open('data/maps.toml', 'w', encoding='utf-8', newline='\n') as f:
     f.write('\n'.join(out).rstrip() + '\n')
-print('maps.toml written: village %dx%d (rows %d), forest %dx%d (rows %d, enemies %d), 5 interiors + 雾汀谷 + 两座山门' % (
-    len(rows_v[0]), len(rows_v), len(rows_v), len(rows_f[0]), len(rows_f), len(rows_f), len(ENEMIES_F)))
+print('maps.toml written: village %dx%d, forest %dx%d (enemies %d), 5 interiors + 雾汀谷 + 四座山门' % (
+    len(rows_v[0]), len(rows_v), len(rows_f[0]), len(rows_f), len(ENEMIES_F)))

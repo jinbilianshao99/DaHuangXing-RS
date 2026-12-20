@@ -102,3 +102,8 @@
 ## 10. v0.7.0 素材核对补充
 
 - 熟练度为纯规则/数值与现有文字界面变化，无新美术、音频、字体或第三方包；沿用 v0.6.0 资产与许可口径。
+
+## 11. v0.9.0 扩图与四宗素材补充
+
+- 从工作区 `游戏素材/PixelSRPG-Forge-main/Characters_角色人物/monster` 复制五张已登记 CC0 Pixel Frog《Pixel Adventure》Idle 序列帧到 `godot/assets/third_party/pixel-srpg-forge/monster/monster/`：Slime `Idle-Run (44x30).png`、Turtle `Idle 1 (44x26).png`、Bee `Idle (36x34).png`、Mushroom `Idle (32x32).png`、Bat `Idle (46x30).png`。`world_view.gd` 将它们用于赤焰妖狐、玄铁残傀与四宗弟子；来源/许可沿用既有 CC0 一手核实口径。
+- 未复制 `Asset_Packs_素材套图`（含禁止再分发的 Pixel_Poem dungeon）、建筑大图、3 万张小图标或许可不明的 `other_其他素材`；这些素材不直接进入游戏运行时。发布前 `dungeon/` 零命中检查不变。

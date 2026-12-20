@@ -294,7 +294,7 @@ fn corrupt_ledger_is_rejected_and_legacy_save_starts_without_retroactive_charges
     let legacy: SaveData =
         serde_json::from_str(include_str!("../../../fixtures/v070.world.json")).unwrap();
     assert!(legacy.village.is_none());
-    let mut g = Game::from_save(reg(), &legacy).unwrap();
+    let mut g = Game::from_save(reg(), &legacy).unwrap_or_else(|e| panic!("legacy load: {e:?}"));
     assert_eq!(g.copper(), 493);
     assert_eq!(g.karma(), 30);
     let fresh = village(&g);

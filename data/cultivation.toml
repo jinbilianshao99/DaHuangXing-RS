@@ -47,7 +47,7 @@ name = "黑风林·古灵脉"
 
 [[spirit_veins]]
 map = "map.wuting"
-pos = [18, 12]
+pos = [28, 12]
 radius_tiles = 2
 env_bp = 20000
 name = "雾汀谷·洗髓台"

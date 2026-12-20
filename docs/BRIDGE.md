@@ -1,8 +1,15 @@
 # 桥接协议（dhx-godot ↔ Godot）
 
+## 宗门外交与差事
+
+`get_sects().society` 新增可省略字段 `relations`（−100 至 100，默认 0）、`truce_days`（0 至 30，默认 0）、`assignments`（在世修士 ID 到当天行动说明的映射，默认空）和 `duties`（同键的差事类型映射，默认空；取值 `toil/study/settle/cultivate/train/gather/envoy/guard/haul/tend/rest`）。读取时应处理默认值被省略的情况。停战与交战倒计时不能同时大于零。行动说明只供显示，模拟不解析中文文本；地图出勤、对话与名册读取同一份 `duties`/`assignments` 记录。
+
+山门地图上的门人按当日差事出勤：`gather` 在药田旁（`采药 · 名`），`train/study/settle` 在藏经阁前（`行功 · 名`），`guard` 在山门（`守山 · 名`），`haul` 在仓廪（`运粮 · 名`），`tend` 在环山道（`值守 · 名`）；`envoy` 离山，不在本山门出现，而是在对盟两座山门以 `envoy.<修士ID>` 的 `使者 · 名` 出勤牌出现。开山收徒日值守弟子在雾汀谷接引，不列本山门。缺 `duties` 的旧档可读，次日结算补齐。
+
+
 ## v0.8.0
 
-按需调用 get_village() 读取在场村民及村账，get_sects() 读取 member、contribution、member_rank、halls 和 society。member_rank 为 0外门/1内门/2真传/3长老，退出师门清零；晋升动作 promote 需本门弟子并满足门贡与境界。society.day 为开局起经过的整日，余数 day % 6 小于 2 时开山。people 以 NPC ID 记录 age_days、died、sect、manual、realm、stage、progress、duty、generation 和 home_map，died 为 null 表示在世；home_map 为已迁入的山门地图 id，null 表示仍居石灯渡。vein 记录灵脉归属，tension、war_days、wars 分别为争端值、剩余战日和已结算战争数，news 按时间正序保留 24 条。村民在石灯渡村账中的 relocated=true 表示已迁出，迁出后不再参与买饭做工与请客；藏经阁 hall.* 使用对应 sect.* 下发门务指令。新命令为 invite_meal（npc）、rest_day、refine_pill、sect（site 和 action）。分院动作是 join、donate、study、leave、attack，遗刻动作是 trace_sword 和 inscribe。交互距离及资源由 Rust 在收到命令时再验。采集仍走 interact，产出 gathered 事件。
+按需调用 get_village() 读取在场村民及村账，get_sects() 读取 member、contribution、member_rank、halls 和 society。halls 现含四宗：sect.jianhe/tiangong/bailu/wanshou；society.people、vein、tension、war_days、wars 与 news 同前。迁移白名单接受 0.7.0/0.8.0 官方摘要存档。member_rank 为 0外门/1内门/2真传/3长老，退出师门清零；晋升动作 promote 需本门弟子并满足门贡与境界。society.day 为开局起经过的整日，余数 day % 6 小于 2 时开山。people 以 NPC ID 记录 age_days、died、sect、manual、realm、stage、progress、duty、generation 和 home_map，died 为 null 表示在世；home_map 为已迁入的山门地图 id，null 表示仍居石灯渡。vein 记录灵脉归属，tension、war_days、wars 分别为争端值、剩余战日和已结算战争数，news 按时间正序保留 24 条。村民在石灯渡村账中的 relocated=true 表示已迁出，迁出后不再参与买饭做工与请客；藏经阁 hall.* 使用对应 sect.* 下发门务指令。新命令为 invite_meal（npc）、rest_day、refine_pill、sect（site 和 action）。分院动作是 join、donate、study、leave、attack，遗刻动作是 trace_sword 和 inscribe。交互距离及资源由 Rust 在收到命令时再验。采集仍走 interact，产出 gathered 事件。
 
 版本 **0.7.0**。所有方法在 GDScript 中通过 `GameSession`（GDExtension 注册类）调用；入参与返回值均为 JSON 字符串（Godot 解析后所有数字是 float，整数请用 `int()` 转换）。v0.7.0 方法名与命令不变；`version()` 返回 `"0.7.0"`；`TechniqueView` 增熟练度字段、`combat_summary` 为当前档位缩放后的被动；`SkillView.mana_cost` 为实际耗蓝；事件增 `technique_mastery_up{technique,name,rank,label}`；`PlayerSave.technique_proficiency` 为 `{功法id:累计点}` 映射，缺省空。
 

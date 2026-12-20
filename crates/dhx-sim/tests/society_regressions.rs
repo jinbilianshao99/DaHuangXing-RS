@@ -8,7 +8,7 @@ use dhx_model::Element;
 use dhx_model::character::{Attributes, CharacterProfile, Origin, SpiritualRoot};
 use dhx_model::command::Command;
 use dhx_model::realm::{Realm, Stage};
-use dhx_model::save::ItemInstance;
+use dhx_model::save::{Duty, ItemInstance};
 use dhx_sim::Game;
 
 fn registry() -> Arc<ContentRegistry> {
@@ -258,7 +258,7 @@ fn promotion_requires_contribution_and_realm_and_persists() {
     let reg = g.registry().clone();
     let mut data = g.snapshot();
     data.player.map = "map.wuting".into();
-    data.player.pos = dhx_model::Pos::new(8 * 1000 + 500, 7 * 1000 + 500);
+    data.player.pos = dhx_model::Pos::new(10 * 1000 + 500, 8 * 1000 + 500);
     data.sects.member = Some("sect.jianhe".into());
     data.sects.contribution = 15;
     data.sects.member_rank = 0;
@@ -359,7 +359,7 @@ fn rank_unlocks_larger_donation_and_cheaper_study() {
     let reg = g.registry().clone();
     let mut data = g.snapshot();
     data.player.map = "map.wuting".into();
-    data.player.pos = dhx_model::Pos::new(8 * 1000 + 500, 7 * 1000 + 500);
+    data.player.pos = dhx_model::Pos::new(10 * 1000 + 500, 8 * 1000 + 500);
     data.sects.member = Some("sect.jianhe".into());
     data.player.inventory.push(ItemInstance {
         id: data.player.next_item_id,
@@ -444,4 +444,405 @@ fn player_rank_contributes_to_sect_war_strength() {
         "结丹长老玩家应显著增强本宗兵力并夺得灵脉"
     );
     assert_eq!(s.wars, 1);
+}
+
+#[test]
+fn every_hall_can_win_the_vein_and_receive_recruits() {
+    for (key, name) in [
+        ("jianhe", "青玄剑宗"),
+        ("tiangong", "天工阁"),
+        ("bailu", "百草灵谷"),
+        ("wanshou", "万兽山"),
+    ] {
+        let site = format!("sect.{key}");
+        let mut save = valley(10, 8).snapshot();
+        save.sects.society.war_days = 1;
+        save.sects.halls.get_mut(&site).unwrap().herbs = 24;
+        let smith = save.sects.society.people.get_mut("npc.blacksmith").unwrap();
+        smith.realm = Realm::QiRefining;
+        smith.stage = Stage::Qi { layer: 1 };
+        smith.manual = Some("tech.yinqi".into());
+        let mut game = Game::from_save(registry(), &save).unwrap();
+        rest_day(&mut game);
+        let s = game.sect_view().society;
+        assert_eq!(s.vein.as_ref(), Some(&site));
+        assert_eq!(s.people["npc.blacksmith"].sect.as_ref(), Some(&site));
+        assert!(s.news.iter().any(|n| n.contains(&format!("{name}夺得"))));
+        assert!(
+            s.people
+                .values()
+                .any(|p| p.death_cause == Some(dhx_model::save::DeathCause::War))
+        );
+        let mut save = game.snapshot();
+        save.player.map = format!("map.{key}");
+        save.player.pos = dhx_model::Pos::new(22500, 28500);
+        let mut game = Game::from_save(registry(), &save).unwrap();
+        for _ in 0..3 {
+            rest_day(&mut game);
+        }
+        assert_eq!(
+            game.sect_view().society.people["npc.blacksmith"].manual,
+            Some(format!("tech.{key}"))
+        );
+        // 入门弟子按当日差事出勤：在家的差事必能看到其值守牌，出使日则离山。
+        let mut saw_at_home = false;
+        for _ in 0..8 {
+            let day = game.sect_view().society.day;
+            let duty = game.sect_view().society.duties["npc.blacksmith"];
+            let visible = game
+                .view()
+                .entities
+                .iter()
+                .any(|e| e.def_id == "disciple.npc.blacksmith");
+            if duty == Duty::Envoy {
+                assert!(!visible, "day {day}: 出使弟子不应在本山门出勤");
+            } else if matches!(
+                duty,
+                Duty::Train
+                    | Duty::Study
+                    | Duty::Settle
+                    | Duty::Gather
+                    | Duty::Guard
+                    | Duty::Haul
+                    | Duty::Tend
+            ) {
+                assert!(visible, "day {day}: 差事 {duty:?} 应在山门出勤");
+                saw_at_home = true;
+            }
+            rest_day(&mut game);
+        }
+        assert!(saw_at_home, "入门弟子应在山门出勤");
+    }
+}
+
+#[test]
+fn two_hall_save_migrates_without_losing_membership() {
+    let mut save = valley(10, 8).snapshot();
+    save.game_version = "0.9.0".into();
+    save.content_digest = "2559cf7d0eba74e743de4a61ed640fe5b742f795c939332c5d7e4b19cc2bcf04".into();
+    for key in ["tiangong", "wanshou"] {
+        save.sects.halls.remove(&format!("sect.{key}"));
+        save.sects.society.people.remove(&format!("adept.{key}"));
+    }
+    save.sects.member = Some("sect.bailu".into());
+    save.sects.contribution = 12;
+    let g = Game::from_save(registry(), &save).unwrap();
+    let s = g.sect_view();
+    assert_eq!(s.halls.len(), 4);
+    assert_eq!(s.society.people.len(), 12);
+    assert_eq!(s.member, save.sects.member);
+    assert_eq!(s.contribution, 12);
+    let mut bad = g.snapshot();
+    bad.sects.member_rank = 4;
+    assert!(Game::from_save(registry(), &bad).is_err());
+}
+
+#[test]
+fn diplomacy_respects_truces_and_resumes_identically_after_reload() {
+    let mut g = valley(28, 8);
+    let mut resumed = Game::from_save(g.registry().clone(), &g.snapshot()).unwrap();
+    let mut saw_peace = false;
+    let mut saw_mission = false;
+    let mut saw_change = false;
+    for _ in 0..120 {
+        let before = g.sect_view().society;
+        rest_day(&mut g);
+        rest_day(&mut resumed);
+        assert_eq!(g.sect_view(), resumed.sect_view());
+        let now = g.sect_view().society;
+        assert_eq!(now.day, before.day + 1);
+        assert!((-100..=100).contains(&now.relations));
+        assert!(now.truce_days <= 30);
+        assert!(
+            now.assignments
+                .iter()
+                .all(|(id, task)| now.people[id].died.is_none() && !task.trim().is_empty())
+        );
+        saw_mission |= !now.assignments.is_empty();
+        saw_change |= now.relations != before.relations;
+        if now.wars > before.wars {
+            assert!(now.truce_days > 0);
+            saw_peace = true;
+        }
+        if before.truce_days > 0 {
+            assert_eq!(now.war_days, 0);
+            assert_eq!(now.wars, before.wars);
+        }
+        if now.day.is_multiple_of(9) || now.wars > before.wars {
+            let data = g.snapshot();
+            let bytes = serde_json::to_vec(&data).unwrap();
+            resumed = Game::from_save(
+                g.registry().clone(),
+                &serde_json::from_slice(&bytes).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(g.sect_view(), resumed.sect_view());
+        }
+    }
+    assert!(saw_peace && saw_mission && saw_change);
+    assert!(g.sect_view().society.wars >= 2);
+}
+
+#[test]
+fn corrupt_diplomacy_is_rejected_and_missing_fields_default_to_neutral() {
+    let game = valley(28, 8);
+    let data = game.snapshot();
+    let mut json = serde_json::to_value(&data).unwrap();
+    let society = json["sects"]["society"].as_object_mut().unwrap();
+    for key in ["relations", "truce_days", "assignments"] {
+        society.remove(key);
+    }
+    let old = Game::from_save(
+        game.registry().clone(),
+        &serde_json::from_value(json).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(old.sect_view(), game.sect_view());
+    for value in [-101, 101] {
+        let mut bad = data.clone();
+        bad.sects.society.relations = value;
+        assert!(Game::from_save(game.registry().clone(), &bad).is_err());
+    }
+    let mut bad = data.clone();
+    bad.sects.society.truce_days = 31;
+    assert!(Game::from_save(game.registry().clone(), &bad).is_err());
+    let mut bad = data;
+    bad.sects
+        .society
+        .assignments
+        .insert("npc.unknown".into(), "出使".into());
+    assert!(Game::from_save(game.registry().clone(), &bad).is_err());
+}
+
+#[test]
+fn surplus_moves_between_allies_without_creating_extra_herbs() {
+    let mut save = valley(28, 8).snapshot();
+    save.sects.halls.get_mut("sect.jianhe").unwrap().herbs = 0;
+    save.sects.halls.get_mut("sect.tiangong").unwrap().herbs = 18;
+    let mut g = Game::from_save(registry(), &save).unwrap();
+    rest_day(&mut g);
+    let ledger = g.sect_view();
+    // 剑宗采三株，天工耗两株修行，余下的变化来自同盟调拨。
+    assert_eq!(ledger.halls["sect.jianhe"].herbs, 6);
+    assert_eq!(ledger.halls["sect.tiangong"].herbs, 13);
+    assert_eq!(ledger.halls["sect.jianhe"].training_days, 0);
+    assert_eq!(ledger.halls["sect.tiangong"].training_days, 1);
+    assert!(ledger.society.news.iter().any(|n| n.contains("援药")));
+}
+
+#[test]
+fn wartime_jobs_replace_training_and_relations_determine_ceasefire() {
+    let mut save = valley(28, 8).snapshot();
+    save.sects.society.war_days = 1;
+    for hall in save.sects.halls.values_mut() {
+        hall.herbs = 18;
+    }
+    for (relations, expected_days) in [(-80, 4), (100, 10)] {
+        save.sects.society.relations = relations;
+        let mut g = Game::from_save(registry(), &save).unwrap();
+        rest_day(&mut g);
+        let ledger = g.sect_view();
+        assert_eq!(ledger.society.truce_days, expected_days);
+        assert!(ledger.halls.values().all(|h| h.training_days == 0));
+        for key in ["jianhe", "tiangong", "bailu", "wanshou"] {
+            let id = format!("adept.{key}");
+            assert_eq!(ledger.society.people[&id].progress, 0);
+            assert!(ledger.society.people[&id].died.is_none());
+            let task = &ledger.society.assignments[&id];
+            assert!(task.contains("守山") || task.contains("运粮"));
+        }
+    }
+    save.sects.society.truce_days = 1;
+    assert!(Game::from_save(registry(), &save).is_err());
+}
+
+#[test]
+fn full_stores_do_not_lock_out_apprentices_or_create_free_credit() {
+    use dhx_model::command::SectAction;
+    let mut data = valley(38, 8).snapshot();
+    data.sects.member = Some("sect.bailu".into());
+    data.player.inventory = vec![ItemInstance {
+        id: data.player.next_item_id,
+        def_id: "item.spirit_herb".into(),
+        quantity: 3,
+    }];
+    data.player.next_item_id += 1;
+    let order = |game: &mut Game, action| {
+        game.submit(Command::Sect {
+            site: "sect.bailu".into(),
+            action,
+        })
+        .unwrap();
+        game.step();
+    };
+    for initial in [22, 24] {
+        data.sects.halls.get_mut("sect.bailu").unwrap().herbs = initial;
+        data.sects.society.news = std::iter::repeat_n("旧闻".into(), 24).collect();
+        let mut g = Game::from_save(registry(), &data).unwrap();
+        order(&mut g, SectAction::Donate);
+        let ledger = g.sect_view();
+        assert_eq!(ledger.contribution, 3);
+        assert_eq!(ledger.halls["sect.bailu"].herbs, 24);
+        assert!(g.snapshot().player.inventory.is_empty());
+        assert_eq!(ledger.society.news.len(), 24);
+        assert!(
+            ledger
+                .society
+                .news
+                .back()
+                .unwrap()
+                .contains(&format!("{}株", initial + 3 - 24))
+        );
+        order(&mut g, SectAction::Donate);
+        assert_eq!(g.sect_view(), ledger);
+        order(&mut g, SectAction::Study);
+        assert_eq!(g.sect_view().contribution, 0);
+        assert_eq!(g.snapshot().player.inventory[0].def_id, "item.manual_bailu");
+    }
+    data.player.inventory[0].quantity = 2;
+    let mut g = Game::from_save(registry(), &data).unwrap();
+    order(&mut g, SectAction::Donate);
+    assert_eq!(g.sect_view(), data.sects);
+    assert_eq!(g.snapshot().player.inventory, data.player.inventory);
+}
+
+/// 取当前地图上指定 def_id 的可交互实体。
+fn entity(g: &mut Game, def_id: &str) -> Option<dhx_model::view::EntityView> {
+    g.view().entities.into_iter().find(|e| e.def_id == def_id)
+}
+
+fn on_map(mut data: dhx_model::save::SaveData, map: &str, tile: [i32; 2]) -> Game {
+    data.player.map = map.into();
+    data.player.pos = dhx_model::Pos::new(tile[0] * 1000 + 500, tile[1] * 1000 + 500);
+    Game::from_save(registry(), &data).unwrap()
+}
+
+#[test]
+fn daily_duties_mirror_assignments_and_round_trip() {
+    let mut g = valley(28, 8);
+    for _ in 0..8 {
+        rest_day(&mut g);
+        let s = g.sect_view().society;
+        assert!(!s.duties.is_empty());
+        assert!(s.duties.keys().eq(s.assignments.keys()));
+        assert!(s.assignments.values().all(|t| !t.trim().is_empty()));
+    }
+    let data = g.snapshot();
+    let bytes = serde_json::to_vec(&data).unwrap();
+    let restored = Game::from_save(registry(), &serde_json::from_slice(&bytes).unwrap()).unwrap();
+    assert_eq!(restored.sect_view(), g.sect_view());
+    // 有摘要却缺差事类型、或差事指向不存在的人，都属于不一致的存档。
+    let mut bad = data.clone();
+    let key = bad.sects.society.duties.keys().next().unwrap().clone();
+    bad.sects.society.duties.remove(&key);
+    assert!(Game::from_save(registry(), &bad).is_err());
+    let mut bad = data;
+    bad.sects
+        .society
+        .duties
+        .insert("npc.unknown".into(), Duty::Envoy);
+    assert!(Game::from_save(registry(), &bad).is_err());
+}
+
+#[test]
+fn duties_place_disciples_at_posts_and_envoys_visit_the_rival_alliance() {
+    let mut g = valley(28, 8);
+    rest_day(&mut g);
+    rest_day(&mut g); // 第二日：山门停招，值守弟子在本山门出勤。
+    let mut base = g.snapshot();
+    assert!(!(g.sect_view().society.day % 6 < 2));
+    let plan = [
+        ("adept.jianhe", Duty::Gather, "入山采药，为青玄剑宗补入灵草"),
+        ("adept.tiangong", Duty::Envoy, "出使邻盟，携灵草修好"),
+        ("adept.bailu", Duty::Guard, "战时守山，护卫百草灵谷山门"),
+        ("adept.wanshou", Duty::Haul, "战时运粮，为万兽山押送粮草"),
+    ];
+    for (id, duty, text) in plan {
+        base.sects.society.duties.insert(id.into(), duty);
+        base.sects
+            .society
+            .assignments
+            .insert(id.into(), text.into());
+    }
+    // 采药者站在药田旁。
+    let mut jianhe = on_map(base.clone(), "map.jianhe", [22, 28]);
+    let gather = entity(&mut jianhe, "adept.jianhe").expect("采药弟子应在药田出勤");
+    assert_eq!((gather.pos.x / 1000, gather.pos.y / 1000), (8, 15));
+    assert!(gather.name.starts_with("采药 · 顾照川"), "{}", gather.name);
+    // 出使者离开本山门，在本盟地图不出现。
+    let mut tiangong = on_map(base.clone(), "map.tiangong", [22, 28]);
+    assert!(entity(&mut tiangong, "adept.tiangong").is_none());
+    assert!(entity(&mut tiangong, "envoy.adept.tiangong").is_none());
+    assert!(entity(&mut jianhe, "envoy.adept.tiangong").is_none());
+    // 守山者在山门，运粮者在仓廪。
+    let mut bailu = on_map(base.clone(), "map.bailu", [22, 28]);
+    let guard = entity(&mut bailu, "adept.bailu").expect("守山弟子应在山门");
+    assert_eq!((guard.pos.x / 1000, guard.pos.y / 1000), (20, 28));
+    assert!(guard.name.starts_with("守山 · 林双叶"), "{}", guard.name);
+    let mut wanshou = on_map(base.clone(), "map.wanshou", [22, 28]);
+    let haul = entity(&mut wanshou, "adept.wanshou").expect("运粮弟子应在仓廪");
+    assert_eq!((haul.pos.x / 1000, haul.pos.y / 1000), (19, 22));
+    assert!(haul.name.starts_with("运粮 · 陆青梧"), "{}", haul.name);
+    // 出使者作为客卿出现在对盟两座山门。
+    for (game, map) in [(bailu, "map.bailu"), (wanshou, "map.wanshou")] {
+        let mut game = game;
+        let guest = entity(&mut game, "envoy.adept.tiangong")
+            .unwrap_or_else(|| panic!("天工阁使者应出使对盟 {}", map));
+        assert!(guest.name.starts_with("使者 · 秦墨白"), "{}", guest.name);
+    }
+    // 同一存档换成停招日之外的日期后，值守弟子在雾汀谷接引，不在本山门出勤。
+    let mut open_day = base.clone();
+    open_day.sects.society.day = 6;
+    open_day.world_minute = 6 * 24 * 60;
+    let mut jianhe_open = on_map(open_day, "map.jianhe", [22, 28]);
+    assert!(entity(&mut jianhe_open, "adept.jianhe").is_none());
+}
+
+#[test]
+fn midnight_refresh_keeps_visible_disciples_consistent_with_new_duties() {
+    let mut g = valley(28, 8);
+    rest_day(&mut g);
+    rest_day(&mut g);
+    let mut base = g.snapshot();
+    base.player.map = "map.jianhe".into();
+    base.player.pos = dhx_model::Pos::new(22 * 1000 + 500, 28 * 1000 + 500);
+    base.sects
+        .society
+        .duties
+        .insert("adept.jianhe".into(), Duty::Gather);
+    base.sects
+        .society
+        .assignments
+        .insert("adept.jianhe".into(), "入山采药，为青玄剑宗补入灵草".into());
+    let mut g = Game::from_save(registry(), &base).unwrap();
+    assert_eq!(
+        entity(&mut g, "adept.jianhe").map(|e| (e.pos.x / 1000, e.pos.y / 1000)),
+        Some((8, 15))
+    );
+    for _ in 0..6 {
+        rest_day(&mut g);
+        let s = g.sect_view().society;
+        let duty = s.duties["adept.jianhe"];
+        let visible = g.view().entities.iter().any(|e| e.def_id == "adept.jianhe");
+        if (s.day % 6 < 2) || duty == Duty::Envoy {
+            assert!(!visible, "day {} duty {:?}", s.day, duty);
+            continue;
+        }
+        let e = entity(&mut g, "adept.jianhe").expect("停招日在山门出勤");
+        let expected = match duty {
+            Duty::Gather => "采药",
+            Duty::Train | Duty::Study | Duty::Settle => "行功",
+            Duty::Guard => "守山",
+            Duty::Haul => "运粮",
+            Duty::Tend => "值守",
+            other => panic!("unexpected duty {other:?}"),
+        };
+        assert!(
+            e.name.starts_with(expected),
+            "day {} duty {:?} name {}",
+            s.day,
+            duty,
+            e.name
+        );
+    }
 }

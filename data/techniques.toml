@@ -99,3 +99,28 @@ rate_multiplier_bp = 16000
 [techniques.combat]
 max_mp = 60
 defense = 6
+
+[[techniques]]
+id = "tech.tiangong"
+name = "天工解谱"
+desc = "天工阁的器修心法。炼气可习，能至化神圆满。主修攻击 +4、防御 +4，器物威力更胜。"
+grade = "earth"
+required_realm = "qi_refining"
+max_realm = "soul_formation"
+rate_multiplier_bp = 14200
+[techniques.combat]
+attack = 4
+defense = 4
+
+[[techniques]]
+id = "tech.wanshou"
+name = "万兽驯经"
+desc = "万兽山的驭兽心法。炼气可习，能至元婴圆满。主修气血 +30、防御 +3，与妖兽共鸣。"
+grade = "earth"
+required_realm = "qi_refining"
+max_realm = "nascent_soul"
+rate_multiplier_bp = 13200
+requires_element = "wood"
+[techniques.combat]
+max_hp = 30
+defense = 3
