@@ -10,6 +10,7 @@ pub mod error;
 pub mod game;
 pub mod rules;
 mod sect;
+mod society;
 pub mod spawn;
 pub mod systems;
 pub mod util;

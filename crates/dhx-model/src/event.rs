@@ -200,6 +200,12 @@ pub enum EventKind {
     LifespanWarning {
         remaining_years: u32,
     },
+    /// 玩家职级晋升（外门→内门→真传→长老）。
+    SectRankUp {
+        sect: String,
+        rank: u8,
+        label: String,
+    },
     /// 主修功法熟练度提升到新档位（入门→小成→大成→圆满→化境）。
     TechniqueMasteryUp {
         technique: String,

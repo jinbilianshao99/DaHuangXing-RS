@@ -988,3 +988,195 @@ kind = "sign"
 label = "洗髓台 · 灵气两倍"
 pos = [18, 12]
 text = "石台下的泉眼连着一条小灵脉。站在台上按 C，灵草与丹药在此炼化的修为翻倍。"
+[[maps.interactables]]
+id = "portal.jianhe"
+kind = "portal"
+label = "上山 · 青玄剑宗"
+pos = [6, 8]
+target_map = "map.jianhe"
+target_pos = [16, 20]
+[[maps.interactables]]
+id = "portal.bailu"
+kind = "portal"
+label = "上山 · 百草灵谷"
+pos = [32, 8]
+target_map = "map.bailu"
+target_pos = [16, 20]
+
+[[maps]]
+id = "map.jianhe"
+name = "青玄剑宗"
+desc = "登剑坪，赴剑冢寻晶。"
+width = 33
+height = 24
+tile_size_px = 32
+tiles = [
+  "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+  "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+  "RR,,,,,,,,,,,#######,,,,,,,,,,,RR",
+  "RR,,###,,,,,,#######,,,,,,###,,RR",
+  "RR,,###,,,,,,#######,,,,,,###,,RR",
+  "RR,,###,,,,,,#######,,,,,,###,,RR",
+  "RR,Rsssssssssss:::sssssssssssR,RR",
+  "RR,ssssssssssss:::ssssssssssss,RR",
+  "RR,ssssssssssss:::ssssssssssss,RR",
+  "RR,,,,,,,,,,,,s:::s,,,,,,,,,,,,RR",
+  "RR,,,Rsssssssss:::sssssssssR,,,RR",
+  "RR,,,ssssssssss:::ssssssssss,,,RR",
+  "RR,,,ssssssssss:::ssssssssss,,,RR",
+  "RR,,,,,,,,,,,,s:::s,,,,,,,,,,,,RR",
+  "RR,,,,,Rsssssss:::sssssssR,,,,,RR",
+  "RR,,,,,ssssssss:::ssssssss,,,,,RR",
+  "RR,,,,,ssssssss:::ssssssss,,,,,RR",
+  "RR,,,,,,,,,,,,s:::s,,,,,,,,,,,,RR",
+  "RR,,,,,,,Rsssss:::sssssR,,,,,,,RR",
+  "RR,,,,,,,ssssss:::ssssss,,,,,,,RR",
+  "RR,,,,,,,ssssss:::ssssss,,,,,,,RR",
+  "RR,,,,,,,,,,,,,:::,,,,,,,,,,,,,RR",
+  "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+  "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+]
+spawn = [16, 20]
+[maps.legend]
+"." = "grass"
+"," = "dark_grass"
+":" = "path"
+"~" = "water"
+"T" = "tree"
+"R" = "rock"
+"#" = "wall"
+"_" = "floor"
+"=" = "bridge"
+"f" = "flower"
+"s" = "stone_floor"
+"w" = "wood_floor"
+"u" = "rug"
+"o" = "roof"
+"n" = "fence"
+"W" = "well"
+"B" = "bed"
+"A" = "table"
+"C" = "chair"
+"K" = "cabinet"
+"S" = "bookshelf"
+"O" = "stove"
+"b" = "barrel"
+"x" = "crate"
+"p" = "pot"
+"V" = "window"
+"H" = "counter"
+"h" = "herbs"
+[[maps.interactables]]
+id = "return.jianhe"
+kind = "portal"
+label = "下山 · 雾汀谷"
+pos = [16, 21]
+target_map = "map.wuting"
+target_pos = [6, 8]
+[[maps.interactables]]
+id = "hall.jianhe"
+kind = "sign"
+label = "藏经阁 · 门务"
+pos = [16, 6]
+text = "门中弟子可交药、换卷或辞别。"
+[[maps.interactables]]
+id = "gather.jianhe"
+kind = "gather"
+label = "剑冢灵晶"
+pos = [5, 8]
+harvest = { item = "item.spirit_stone", qty = 1, regrow_minutes = 2880 }
+[[maps.interactables]]
+id = "record.jianhe"
+kind = "sign"
+label = "宗门风云榜"
+pos = [27, 8]
+text = "灵脉易主，弟子往来。"
+
+[[maps]]
+id = "map.bailu"
+name = "百草灵谷"
+desc = "循双桥采药，过花圃入阁。"
+width = 33
+height = 24
+tile_size_px = 32
+tiles = [
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TT......~~~..#######..~~~......TT",
+  "TT..###.~~~..#######..~~~.###..TT",
+  "TT..###.~~~..#######..~~~.###..TT",
+  "TT..###.~~~..#######..~~~.###..TT",
+  "TT......~~~....:::....~~~......TT",
+  "TT......~~~....:::....~~~......TT",
+  "TT..hhh.===.hhh:::hhh.===.hhh..TT",
+  "TT..hhh.===.hhh:::hhh.===.hhh..TT",
+  "TT......~~~....:::....~~~......TT",
+  "TT..fff.~~~.fff:::fff.~~~.fff..TT",
+  "TT..fff.~~~.fff:::fff.~~~.fff..TT",
+  "TT......~~~....:::....~~~......TT",
+  "TT..hhh.~~~.hhh:::hhh.~~~.hhh..TT",
+  "TT..hhh.~~~.hhh:::hhh.~~~.hhh..TT",
+  "TT......===....:::....===......TT",
+  "TT......===....:::....===......TT",
+  "TT......~~~....:::....~~~......TT",
+  "TT......~~~....:::....~~~......TT",
+  "TT......~~~....:::....~~~......TT",
+  "TT......~~~....:::....~~~......TT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+]
+spawn = [16, 20]
+[maps.legend]
+"." = "grass"
+"," = "dark_grass"
+":" = "path"
+"~" = "water"
+"T" = "tree"
+"R" = "rock"
+"#" = "wall"
+"_" = "floor"
+"=" = "bridge"
+"f" = "flower"
+"s" = "stone_floor"
+"w" = "wood_floor"
+"u" = "rug"
+"o" = "roof"
+"n" = "fence"
+"W" = "well"
+"B" = "bed"
+"A" = "table"
+"C" = "chair"
+"K" = "cabinet"
+"S" = "bookshelf"
+"O" = "stove"
+"b" = "barrel"
+"x" = "crate"
+"p" = "pot"
+"V" = "window"
+"H" = "counter"
+"h" = "herbs"
+[[maps.interactables]]
+id = "return.bailu"
+kind = "portal"
+label = "下山 · 雾汀谷"
+pos = [16, 21]
+target_map = "map.wuting"
+target_pos = [32, 8]
+[[maps.interactables]]
+id = "hall.bailu"
+kind = "sign"
+label = "藏经阁 · 门务"
+pos = [16, 6]
+text = "门中弟子可交药、换卷或辞别。"
+[[maps.interactables]]
+id = "gather.bailu"
+kind = "gather"
+label = "丹房药圃"
+pos = [5, 8]
+harvest = { item = "item.spirit_herb", qty = 3, regrow_minutes = 1440 }
+[[maps.interactables]]
+id = "record.bailu"
+kind = "sign"
+label = "宗门风云榜"
+pos = [27, 8]
+text = "灵脉易主，弟子往来。"

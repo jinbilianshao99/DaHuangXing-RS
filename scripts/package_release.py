@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
 STAGE = DIST / "stage"
 RELEASE = DIST / "release"
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 NSIS = ROOT / "tools" / "nsis" / "nsis-3.11" / "makensis.exe"
 
 

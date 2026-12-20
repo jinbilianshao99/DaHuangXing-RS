@@ -15,7 +15,7 @@ fn real_data_loads_and_validates() {
     assert_eq!(report.items, 31); // 14 equipment + 3 consumables + 7 materials (incl. spirit stone) + 7 manuals
     assert_eq!(report.enemies, 8);
     assert_eq!(report.quests, 1);
-    assert_eq!(report.maps, 8); // 石灯渡 + 黑风林 + 雾汀谷 + 5 间可进入的房屋
+    assert_eq!(report.maps, 10); // 石灯渡 + 黑风林 + 雾汀谷 + 两座山门 + 5 间可进入的房屋
     assert_eq!(report.recipes, 5, "v0.6.0 三个丹方 + 两个炼器配方");
     assert_eq!(reg.techniques().len(), 7);
     use dhx_content::types::{StationKind, UseEffect};

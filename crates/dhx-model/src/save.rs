@@ -274,7 +274,41 @@ mod tests {
 pub struct SectLedger {
     pub member: Option<String>,
     pub contribution: u32,
+    /// 玩家职级：0外门、1内门、2真传、3长老；退出师门时归零。
+    #[serde(default)]
+    pub member_rank: u8,
     pub halls: BTreeMap<String, Hall>,
+    #[serde(default)]
+    pub society: Society,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Society {
+    /// 从开局起已过去的整日，0 表示第一天。
+    pub day: u64,
+    pub people: BTreeMap<String, Practitioner>,
+    pub vein: Option<String>,
+    pub tension: u8,
+    pub war_days: u8,
+    pub wars: u64,
+    pub news: std::collections::VecDeque<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Practitioner {
+    pub name: String,
+    pub age_days: u64,
+    pub died: Option<u64>,
+    pub sect: Option<String>,
+    pub manual: Option<String>,
+    pub realm: Realm,
+    pub stage: crate::Stage,
+    pub progress: u32,
+    pub duty: u32,
+    pub generation: u32,
+    /// 已迁入的山门地图 id；None 表示仍居石灯渡。旧档缺省为 None。
+    #[serde(default)]
+    pub home_map: Option<String>,
 }
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hall {

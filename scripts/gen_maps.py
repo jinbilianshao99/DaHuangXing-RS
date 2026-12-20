@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Generate data/maps.toml (v0.8.0): enlarged 石灯渡 village + enterable house
+"""Generate data/maps.toml (v0.9.0): enlarged 石灯渡 village + enterable house
 interiors + enlarged 黑风林 forest, with NPC routines/topics and validation."""
 import io, sys
 from collections import deque
@@ -490,6 +490,9 @@ VALLEY = [
     {'id': 'stele.wuting', 'kind': 'sign', 'label': '散修遗刻', 'pos': (18, 6), 'text': '“我困在九层整整十二年，耗干一袋灵石才知，是心法走到了尽头。” 石壁下压着一页旧笺，画着溪心石台。台上灵气是谷外的两倍，最宜闭关。'},
     {'id': 'altar.wuting', 'kind': 'sign', 'label': '洗髓台 · 灵气两倍', 'pos': (18, 12), 'text': '石台下的泉眼连着一条小灵脉。站在台上按 C，灵草与丹药在此炼化的修为翻倍。'},
 ]
+for key, x, title in [('jianhe', 6, '青玄剑宗'), ('bailu', 32, '百草灵谷')]:
+    VALLEY.append(dict(id='portal.'+key, kind='portal', label='上山 · '+title,
+                       pos=(x,8), target_map='map.'+key, target_pos=(16,20)))
 check(valley, 40, 30, (18,24), [(it['id'], it['pos']) for it in VALLEY], 'wuting')
 rows_valley = [''.join(row) for row in valley]
 
@@ -503,7 +506,39 @@ emit_map('map.heifenglin', '黑风林', '妖兽盘踞的密林，越往深处妖
 
 emit_map('map.wuting', '雾汀谷', '溪南采药，东滩取石，过桥寻访散修遗迹。', rows_valley, (18,24), [], VALLEY)
 
+# 剑坪沿中轴登阶，药谷以双桥通往两岸药圃。
+for key, x, title in [('jianhe', 6, '青玄剑宗'), ('bailu', 32, '百草灵谷')]:
+    sword = key == 'jianhe'
+    g = new_grid(33, 24, 'R' if sword else 'T')
+    fill_rect(g, 2, 2, 30, 21, ',' if sword else '.')
+    if sword:
+        for y in (6, 10, 14, 18):
+            fill_rect(g, y//2, y, 32-y//2, y+2, 's')
+            for i in (y//2, 32-y//2):
+                g[y][i] = 'R'
+        fill_rect(g, 14, 6, 18, 20, 's')
+    else:
+        for i in (8,22):
+            fill_rect(g, i, 2, i+2, 21, '~')
+            for y in (8,16):
+                fill_rect(g, i, y, i+2, y+1, '=')
+        for i in (4,26,12,18):
+            for y in (8,11,14):
+                fill_rect(g,i,y,i+2,y+1,'h' if y != 11 else 'f')
+    fill_rect(g, 13, 2, 19, 5, '#')
+    fill_rect(g, 15, 6, 17, 21, ':')
+    for i in (4,26):
+        fill_rect(g,i,3,i+2,5,'#')
+    sites = [
+        dict(id='return.'+key,kind='portal',label='下山 · 雾汀谷',pos=(16,21),target_map='map.wuting',target_pos=(x,8)),
+        dict(id='hall.'+key,kind='sign',label='藏经阁 · 门务',pos=(16,6),text='门中弟子可交药、换卷或辞别。'),
+        dict(id='gather.'+key,kind='gather',label='剑冢灵晶' if sword else '丹房药圃',pos=(5,8),
+             harvest=('item.spirit_stone',1,2880) if sword else ('item.spirit_herb',3,1440)),
+        dict(id='record.'+key,kind='sign',label='宗门风云榜',pos=(27,8),text='灵脉易主，弟子往来。')]
+    check(g,33,24,(16,20),[(it['id'],it['pos']) for it in sites],key)
+    emit_map('map.'+key,title,'登剑坪，赴剑冢寻晶。' if sword else '循双桥采药，过花圃入阁。',[''.join(r) for r in g],(16,20),[],sites)
+
 with open('data/maps.toml', 'w', encoding='utf-8', newline='\n') as f:
     f.write('\n'.join(out).rstrip() + '\n')
-print('maps.toml written: village %dx%d (rows %d), forest %dx%d (rows %d, enemies %d), 5 interiors + 雾汀谷' % (
+print('maps.toml written: village %dx%d (rows %d), forest %dx%d (rows %d, enemies %d), 5 interiors + 雾汀谷 + 两座山门' % (
     len(rows_v[0]), len(rows_v), len(rows_v), len(rows_f[0]), len(rows_f), len(rows_f), len(ENEMIES_F)))

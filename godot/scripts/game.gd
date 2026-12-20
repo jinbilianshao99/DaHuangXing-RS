@@ -63,6 +63,7 @@ var reaction_log: Array[String] = []
 var cast_log: Array[String] = []
 var production_log: Array[String] = []
 var mastery_log: Array[String] = []
+var sect_rank_log: Array[String] = []
 
 func setup(p_session: GameSession, initial_view: Dictionary) -> void:
 	session = p_session
@@ -244,7 +245,7 @@ func _on_meditate_pressed(on: bool) -> void:
 	_after_panel_action("已开始打坐。" if on else "已停止打坐。")
 
 func _on_sect(site: String, action: String) -> void:
-	_submit({"type":"sect","site":site,"action":action})
+	_submit({"type":"sect","site":site.replace("hall.","sect."),"action":action})
 	_after_panel_action("")
 	if action == "attack":
 		_panels.close()
@@ -609,6 +610,10 @@ func _handle_event(ev: Dictionary) -> void:
 			mastery_log.append("%s:%s" % [str(ev.get("technique", "")), str(ev.get("label", ""))])
 			if mastery_log.size() > 40:
 				mastery_log = mastery_log.slice(mastery_log.size() - 40)
+		"sect_rank_up":
+			sect_rank_log.append("%s:%s" % [str(ev.get("sect", "")), str(ev.get("label", ""))])
+			if sect_rank_log.size() > 40:
+				sect_rank_log = sect_rank_log.slice(sect_rank_log.size() - 40)
 		"craft_started":
 			production_log.append("started:%s" % str(ev.get("recipe", "")))
 		"craft_completed":
@@ -726,7 +731,10 @@ func _ev_interacted(ev: Dictionary) -> void:
 	elif target_kind == "sign":
 		_suppress_world_input()
 		var site := str(ev.get("target", ""))
-		if site.begins_with("sect.") or site == "stele.wuting":
+		if site.begins_with("record."):
+			_panels.open_society()
+			return
+		if site.begins_with("hall.") or site.begins_with("sect.") or site == "stele.wuting":
 			_panels.open_sect(site)
 			return
 		_panels.open_dialogue(_entity_name(str(ev.get("target", "")), "石碑"), str(ev.get("text", "")))

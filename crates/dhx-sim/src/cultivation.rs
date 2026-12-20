@@ -392,15 +392,22 @@ pub fn advance_world_minutes(world: &mut World, minutes: u64) {
     let start = world.resource::<ClockRes>().world_minute;
     let end = start.saturating_add(minutes);
     world.resource_mut::<ClockRes>().world_minute = end;
-    if start / 60 != end / 60 {
+    let mut cursor = start;
+    for day in start / MINUTES_PER_DAY + 1..=end / MINUTES_PER_DAY {
+        let midnight = day * MINUTES_PER_DAY;
         world
             .resource_mut::<crate::village::Village>()
-            .advance(start, end);
+            .advance(cursor, midnight);
+        cursor = midnight;
+        crate::society::midnight(world);
+    }
+    if cursor / 60 != end / 60 {
+        world
+            .resource_mut::<crate::village::Village>()
+            .advance(cursor, end);
     }
     if start / MINUTES_PER_DAY != end / MINUTES_PER_DAY {
-        world
-            .resource_mut::<crate::sect::Sects>()
-            .advance(start / MINUTES_PER_DAY, end / MINUTES_PER_DAY);
+        crate::spawn::refresh_envoys(world);
     }
     advance_ages(world, end - start);
 }

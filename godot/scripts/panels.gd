@@ -889,16 +889,28 @@ func open_sect(site: String, confirm: bool = false) -> void:
 		_sect_button(box,site,"trace_sword","追摹《剑河真解》 · 5 灵石")
 		_sect_button(box,site,"inscribe","拓印《归墟道卷》 · 3 灵石")
 	else:
-		var sword := site == "sect.jianhe"
-		var hall: Dictionary = book.halls[site]
-		_header(box,"青玄剑宗  ·  陆停云" if sword else "百草灵谷  ·  沈青萝","《剑河真解》  ·  可至结丹圆满，主修攻击 +5" if sword else "《百露丹经》  ·  可至元婴圆满，主修气血 +80、治疗 +25%")
+		var home := site.begins_with("hall.")
+		var branch := site.replace("hall.","sect.")
+		var sword := branch == "sect.jianhe"
+		var hall: Dictionary = book.halls[branch]
+		_header(box,("青玄剑宗" if sword else "百草灵谷") + ("  ·  藏经阁" if home else "  ·  陆停云" if sword else "  ·  沈青萝"),"《剑河真解》  ·  可至结丹圆满，主修攻击 +5" if sword else "《百露丹经》  ·  可至元婴圆满，主修气血 +80、治疗 +25%")
 		box.add_child(DhxTheme.label("药库 %d / 24 株     弟子累计行功 %d 日     每%s日收药五株，行功每日耗两株" % [hall.herbs,hall.training_days,"三" if sword else "两"],15,DhxTheme.JADE_BRIGHT))
-		if member == site:
-			box.add_child(DhxTheme.label("外门弟子    门贡 %d    离开后保留所学，门贡清零。" % book.contribution,16))
-			_sect_button(box,site,"donate","交灵草 3 株 · 获 3 门贡")
-			_sect_button(box,site,"study","请授功法 · 3 门贡")
+		box.add_child(DhxTheme.label(_recruitment(book.society),16,DhxTheme.GOLD))
+		if member == branch:
+			var rank := int(book.get("member_rank", 0))
+			var rank_label: String = ["外门","内门","真传","长老"][rank]
+			box.add_child(DhxTheme.label("%s弟子    门贡 %d    离开后保留所学，门贡与职级清零。" % [rank_label, book.contribution],16))
+			var donate_amount: int = [3,6,9,12][rank]
+			_sect_button(box,site,"donate","交灵草 %d 株 · 获 %d 门贡" % [donate_amount,donate_amount])
+			_sect_button(box,site,"study","请授功法 · %d 门贡" % [3,2,1,1][rank])
+			if rank < 3:
+				_sect_button(box,site,"promote","晋升职级 · 需门贡与境界")
 			_sect_button(box,site,"leave","确认离开 · 清空门贡" if confirm else "辞别师门",not confirm)
 		else:
+			if home or int(book.society.day) % 6 >= 2:
+				box.add_child(DhxTheme.label("开山时请前往雾汀谷，两桥北岸有接引弟子。",16))
+				_footer(box)
+				return
 			if not confirm and not book.get("member"):
 				_sect_button(box,site,"join","拜入外门 · 需炼气境")
 			elif book.get("member"):
@@ -927,8 +939,14 @@ func open_journal(selected: String = "", raw: String = "") -> void:
 	var sects: Dictionary = JSON.parse_string(str(session.get_sects()))
 	var path := "散修"
 	if sects.get("member") != null:
-		path = ("青玄剑宗" if sects.member == "sect.jianhe" else "百草灵谷") + "外门  ·  门贡 %d" % int(sects.contribution)
+		var rank := int(sects.get("member_rank", 0))
+		var rank_label: String = ["外门","内门","真传","长老"][rank]
+		path = ("青玄剑宗" if sects.member == "sect.jianhe" else "百草灵谷") + " %s  ·  门贡 %d" % [rank_label, int(sects.contribution)]
 	_header(box, "观人札记", path + "　　 每逢整点结算工钱与饭钱，离村后村民仍照常生活。")
+	var news := DhxTheme.button("宗门风云　·　"+_recruitment(sects.society),"PaperButton")
+	news.name = "Society"
+	news.pressed.connect(open_society)
+	box.add_child(news)
 	if rows.is_empty():
 		box.add_child(DhxTheme.label("此处暂无村民。去石灯渡街头或客栈看看吧。" if not book.is_empty() else "未能读取村账，请关闭后重试。", 16))
 		for id in ["sect.jianhe","sect.bailu"]:
@@ -1155,3 +1173,52 @@ func open_settlement(title: String, lines: Array) -> void:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(l)
 	_footer(box, "继续")
+
+
+func _recruitment(s: Dictionary) -> String:
+	var phase := int(s.day) % 6
+	if phase < 2:
+		return "开山收徒中　·　含今日还有 %d 天　·　每六日开山两天" % (2-phase)
+	return "山门停招　·　%d 天后再开　·　届时前往雾汀谷拜师" % (6-phase)
+
+func open_society(history: bool = false) -> void:
+	var book: Dictionary = JSON.parse_string(str(session.get_sects()))
+	var s: Dictionary = book.society
+	var box := _reset("society",860)
+	var sect_names := {"sect.jianhe":"青玄剑宗","sect.bailu":"百草灵谷"}
+	var realms := {"mortal":"凡人","qi_refining":"炼气","foundation":"筑基","golden_core":"结丹","nascent_soul":"元婴"}
+	var stages := {"early":"前期","middle":"中期","late":"后期","peak":"圆满"}
+	var manuals := {"tech.yinqi":"引气诀","tech.jianhe":"剑河真解","tech.bailu":"百露丹经"}
+	_header(box,"宗门风云　·　第 %d 日" % (int(s.day)+1),_recruitment(s))
+	var status := "交战中，%d 天后决胜" % s.war_days if s.war_days > 0 else "争端 %d / 12" % s.tension
+	box.add_child(DhxTheme.label("雾汀灵脉　%s　　%s　　历战 %d 场" % [sect_names.get(str(s.vein),"无主"),status,s.wars],18,DhxTheme.GOLD))
+	box.add_child(DhxTheme.label("青玄剑宗　灵草 %d / 24　　　　百草灵谷　灵草 %d / 24　　　缺药会加剧争端" % [book.halls["sect.jianhe"].herbs,book.halls["sect.bailu"].herbs],15,DhxTheme.JADE_BRIGHT))
+	var flip := DhxTheme.button("查看修士名册" if history else "查看大事记 · 最近二十四条","PaperButton")
+	flip.name = "FlipSociety"
+	flip.pressed.connect(open_society.bind(not history))
+	box.add_child(flip)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.y = 310
+	box.add_child(scroll)
+	var list := DhxTheme.vbox(7)
+	list.name = "SocietyRows"
+	scroll.add_child(list)
+	if history:
+		if s.news.is_empty():
+			list.add_child(DhxTheme.label("今日风平浪静。跨日后在此查看师承、突破与战报。",16))
+		for i in range(s.news.size()-1,-1,-1):
+			list.add_child(DhxTheme.label(str(s.news[i]),16))
+	else:
+		for p in s.people.values():
+			var stage := str(p.stage.kind)
+			var rank := str(realms.get(p.realm,p.realm)) + ("%d层" % p.stage.layer if stage == "qi" else str(stages.get(stage,"")))
+			var state := "第%d日寿尽" % (int(p.died)+1) if p.died != null else str(sect_names.get(str(p.sect),"散修"))
+			if p.died == null and p.sect == null and p.manual != null:
+				state = "迁居中"
+			var row := DhxTheme.hbox(8)
+			list.add_child(row)
+			for cell in [str(p.name),"%d 岁" % int(float(p.age_days)/360),state,rank,str(manuals.get(str(p.manual),"未得功法")),"修为 %d" % p.progress]:
+				var label := DhxTheme.label(cell,16,DhxTheme.MUTED if p.died != null else DhxTheme.JADE_BRIGHT)
+				label.custom_minimum_size.x = 120
+				row.add_child(label)
+	_footer(box)

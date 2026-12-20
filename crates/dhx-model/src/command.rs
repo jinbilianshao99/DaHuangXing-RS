@@ -219,4 +219,5 @@ pub enum SectAction {
     Attack,
     Inscribe,
     TraceSword,
+    Promote,
 }

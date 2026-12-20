@@ -35,6 +35,11 @@ pub struct Entry {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Resident {
+    #[serde(default)]
+    pub deceased: bool,
+    /// 已迁入山门或雾汀谷等异地；迁出后石灯渡村账冻结收支与活动。
+    #[serde(default)]
+    pub relocated: bool,
     pub hunger: u8,
     pub copper: u32,
     pub favor: i16,

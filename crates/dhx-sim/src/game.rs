@@ -65,14 +65,18 @@ fn build_schedule() -> Schedule {
 }
 
 impl Game {
-    /// Only the shipped 0.7 → 0.8 pair is additive. All old positions and IDs remain valid.
+    /// Only shipped, additive map upgrades are accepted. All old positions and IDs remain valid.
     pub fn accepts_content(registry: &ContentRegistry, data: &SaveData) -> bool {
         const V070: &str = "9a09f3a5f252b7bcd1631649090cdc3fa7f9768c348ba3370bdb4787921dacf0";
         const V080: &str = "be6553d736799e434c3959579cc2db72a81ee41b2b5d130d107d7d65925c92cf";
+        const V090: &str = "2559cf7d0eba74e743de4a61ed640fe5b742f795c939332c5d7e4b19cc2bcf04";
         data.content_digest == registry.digest
+            || (registry.digest == V090
+                && data.game_version == "0.8.0"
+                && data.content_digest == V080)
             || (data.game_version == "0.7.0"
                 && data.content_digest == V070
-                && registry.digest == V080
+                && matches!(registry.digest.as_str(), V080 | V090)
                 && data.village.is_none()
                 && data.harvest_until.is_empty()
                 && data.sects == Default::default())
@@ -95,7 +99,11 @@ impl Game {
             &registry,
             world.resource::<ClockRes>().world_minute,
         ));
-        world.insert_resource(crate::sect::Sects::restore(Default::default())?);
+        world.insert_resource(crate::sect::Sects::restore(
+            Default::default(),
+            &registry,
+            0,
+        )?);
         world.insert_resource(WorldSeedRes(seed));
         world.insert_resource(IdAlloc {
             next_entity: 100_000,
@@ -246,7 +254,30 @@ impl Game {
             data.world_minute,
             data.village.as_ref(),
         )?);
-        world.insert_resource(crate::sect::Sects::restore(data.sects.clone())?);
+        world.insert_resource(crate::sect::Sects::restore(
+            data.sects.clone(),
+            &registry,
+            data.world_minute / dhx_model::save::MINUTES_PER_DAY,
+        )?);
+        let lives = &world.resource::<crate::sect::Sects>().0.society.people;
+        if world
+            .resource::<Village>()
+            .0
+            .people
+            .iter()
+            .any(|(id, p)| (lives.get(id).is_some_and(|l| l.home_map.is_some())) != p.relocated)
+        {
+            return Err(SimError::InvalidSave("村账与修士迁居记录不符".into()));
+        }
+        if world
+            .resource::<Village>()
+            .0
+            .people
+            .iter()
+            .any(|(id, p)| p.deceased != lives[id].died.is_some())
+        {
+            return Err(SimError::InvalidSave("村账与修士生死记录不符".into()));
+        }
         world.insert_resource(WorldSeedRes(data.world_seed));
         world.insert_resource(IdAlloc {
             next_entity: data.next_entity_id.max(100_000),

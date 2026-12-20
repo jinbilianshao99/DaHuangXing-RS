@@ -1,5 +1,10 @@
 # 会话交接（HANDOFF）
 
+## 0.9.0 · 宗门风云
+
+入口为 dhx-sim/src/society.rs、cultivation.rs 的跨日推进、spawn.rs 的值守轮换和 panels.gd 的 open_society。运行 cargo test -p dhx-sim --locked 及 Godot tests/ui_smoke.gd。当前宗门战采用三日结算，战后败方折损境界最低门人；递补游修回到自己空缺的分院，空缺席位不会冻结已开战事。下一步可将门派出勤接入跨地图日程。
+
+
 ## 0.8.0 · 雾汀问道　2026-12-20
 
 入口为 crates/dhx-sim/src 的 village.rs、sect.rs、cultivation.rs，及 godot/scripts 下的 game.gd、panels.gd、world_view.gd。分院和遗刻使用带稳定 ID 的地点，读档避免重生已死亡传功者。新功法在 data/techniques.toml，地图须经 scripts/gen_maps.py 生成。内容摘要按字节计算，.gitattributes 已固定 TOML 为 LF。正文基于当前 Rust 设计稿及用户描述，未定位到 C++ 版源码。

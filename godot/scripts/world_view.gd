@@ -299,7 +299,7 @@ func _draw_terrain() -> void:
 			var base := Vector2(float(tx) * ts, float(ty) * ts) - _camera
 			if kind == "tree":
 				trees.append(Vector2(tx+0.5,ty+1.1))
-			elif area in ["map.shidengdu","map.wuting"] and kind in ["wall","window","roof"]:
+			elif area in ["map.shidengdu","map.wuting","map.jianhe","map.bailu"] and kind in ["wall","window","roof"]:
 				continue
 			else:
 				_draw_tile(kind, base, tx, ty)
@@ -331,6 +331,15 @@ func _draw_terrain() -> void:
 		_prop(6,13,26,165,152)
 		_prop(5,18.5,26,153,121)
 		_spirit_pool(Vector2(18.5,12.5)*TILE_PX-_camera)
+	elif area in ["map.jianhe","map.bailu"]:
+		var sword := area == "map.jianhe"
+		_prop(0 if sword else 3,16.5,6,222,159)
+		_prop(2 if sword else 3,5.5,6,145,124)
+		_prop(1 if sword else 4,27.5,6,145,124)
+		for x in [2,31]:
+			_prop(6 if sword else 7,x,11,138,138)
+			_prop(8 if sword else 7,x,19,132,137)
+		_prop(5,16.5,22,152,130)
 	elif area == "map.heifenglin":
 		_spirit_pool(Vector2(50.5,30.5)*TILE_PX-_camera)
 
@@ -834,6 +843,8 @@ func _draw_interactable(ent: Dictionary, sp: Vector2, highlighted: bool) -> void
 			if not spent:
 				draw_circle(top,2+pulse,Color("ecfffd") if stone else Color("ffcfa0"))
 		_draw_centered(str(ent.get("name","")),sp.x,sp.y+27,13,c)
+	elif str(ent.get("def_id","")).begins_with("adept."):
+		_person(3 if ent.def_id == "adept.jianhe" else 2,sp,62)
 	elif str(ent.get("def_id","")).begins_with("sect."):
 		_person(5 if ent.def_id == "sect.jianhe" else 4,sp,66)
 		_draw_centered(str(ent.name),sp.x,sp.y+33,14,DhxTheme.GOLD)

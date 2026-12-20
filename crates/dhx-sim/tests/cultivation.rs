@@ -584,3 +584,146 @@ fn golden_core_can_take_the_final_volume_only_once() {
     assert_eq!(d.player.inventory[0].quantity, 3);
     assert_eq!(d.player.inventory[1].def_id, "item.manual_guixu");
 }
+
+fn visible(g: &mut Game, id: &str) -> bool {
+    g.view().entities.iter().any(|e| e.def_id == id)
+}
+
+#[test]
+fn recruitment_closes_in_place_and_reopens_after_reload() {
+    use dhx_model::command::SectAction::Join;
+    let mut g = valley(8, 7);
+    assert!(visible(&mut g, "sect.jianhe"));
+    order(&mut g, Command::RestDay);
+    assert!(visible(&mut g, "sect.jianhe"));
+    order(&mut g, Command::RestDay);
+    assert!(!visible(&mut g, "sect.jianhe"));
+    sect(&mut g, Join);
+    assert!(g.sect_view().member.is_none());
+    let mut g = Game::from_save(registry(), &g.snapshot()).unwrap();
+    for _ in 0..4 {
+        assert!(!visible(&mut g, "sect.jianhe"));
+        order(&mut g, Command::RestDay);
+    }
+    assert!(visible(&mut g, "sect.jianhe"));
+    sect(&mut g, Join);
+    assert_eq!(g.sect_view().member.as_deref(), Some("sect.jianhe"));
+}
+
+#[test]
+fn mountain_round_trips_and_duty_changes() {
+    for (x, key) in [(6, "jianhe"), (32, "bailu")] {
+        let mut g = valley(x, 8);
+        order(&mut g, Command::Interact);
+        assert_eq!(g.current_map(), format!("map.{key}"));
+        let id = format!("adept.{key}");
+        assert!(!visible(&mut g, &id));
+        for _ in 0..2 {
+            order(&mut g, Command::RestDay);
+        }
+        assert!(visible(&mut g, &id));
+        let mut g = Game::from_save(registry(), &g.snapshot()).unwrap();
+        assert!(visible(&mut g, &id));
+        order(&mut g, Command::Interact);
+        assert_eq!(g.current_map(), "map.wuting");
+    }
+}
+
+#[test]
+fn unattended_villagers_and_wars_survive_save_and_progress() {
+    let mut save = Game::new(registry(), 2026, &profile()).unwrap().snapshot();
+    save.sects
+        .society
+        .people
+        .get_mut("npc.cen_po")
+        .unwrap()
+        .age_days = 80 * u64::from(DAYS_PER_YEAR) - 3;
+    let mut g = Game::from_save(registry(), &save).unwrap();
+    assert!(visible(&mut g, "npc.cen_po"));
+    for _ in 0..3 {
+        order(&mut g, Command::RestDay);
+    }
+    assert!(!visible(&mut g, "npc.cen_po"));
+    let frozen = g.snapshot().village.unwrap().people["npc.cen_po"].clone();
+    assert!(frozen.deceased);
+    for _ in 0..12 {
+        if g.sect_view().society.war_days > 0 {
+            break;
+        }
+        order(&mut g, Command::RestDay);
+    }
+    assert!(g.sect_view().society.war_days > 0);
+    let mut resumed = Game::from_save(registry(), &g.snapshot()).unwrap();
+    for _ in 0..400 {
+        order(&mut g, Command::RestDay);
+        order(&mut resumed, Command::RestDay);
+    }
+    assert_eq!(g.sect_view(), resumed.sect_view());
+    assert_eq!(g.snapshot().village.unwrap().people["npc.cen_po"], frozen);
+    let s = g.sect_view().society;
+    assert!(s.wars > 2 && s.vein.is_some() && s.news.len() <= 24);
+    assert!(s.people.iter().any(|(id, p)| id.starts_with("npc.")
+        && p.realm.index() >= Realm::Foundation.index()
+        && p.sect.is_some()
+        && matches!(p.manual.as_deref(), Some("tech.jianhe" | "tech.bailu"))));
+    let mut bad = g.snapshot();
+    bad.sects.society.war_days = 4;
+    assert!(Game::from_save(registry(), &bad).is_err());
+}
+
+#[test]
+fn old_save_initializes_roster_at_current_day() {
+    let mut data = valley(8, 7).snapshot();
+    data.world_minute += MINUTES_PER_DAY * 5;
+    data.game_version = "0.8.0".into();
+    data.content_digest = "be6553d736799e434c3959579cc2db72a81ee41b2b5d130d107d7d65925c92cf".into();
+    data.sects.society = Default::default();
+    let mut g = Game::from_save(registry(), &data).unwrap();
+    assert_eq!(g.sect_view().society.day, 5);
+    assert!(!visible(&mut g, "sect.jianhe"));
+}
+
+#[test]
+fn midnight_without_input_advances_society_once() {
+    let mut data = valley(8, 7).snapshot();
+    data.world_minute = MINUTES_PER_DAY - 1;
+    let mut idle = Game::from_save(registry(), &data).unwrap();
+    idle.advance(60);
+    let society = idle.sect_view().society;
+    assert_eq!(society.day, 1);
+    assert!(
+        society
+            .people
+            .iter()
+            .any(|(k, p)| k.starts_with("npc.") && p.manual.as_deref() == Some("tech.yinqi"))
+    );
+    idle.advance(60);
+    assert_eq!(idle.sect_view().society, society);
+}
+
+#[test]
+fn closed_archive_allows_donation_but_no_recruitment() {
+    use dhx_model::command::SectAction::*;
+    let mut g = valley(8, 7);
+    sect(&mut g, Join);
+    for _ in 0..2 {
+        order(&mut g, Command::RestDay);
+    }
+    let mut data = g.snapshot();
+    data.player.map = "map.jianhe".into();
+    data.player.pos = dhx_model::Pos::new(16500, 6500);
+    let mut g = Game::from_save(registry(), &data).unwrap();
+    sect(&mut g, Donate);
+    assert_eq!(g.sect_view().contribution, 3);
+    sect(&mut g, Study);
+    assert!(
+        g.snapshot()
+            .player
+            .inventory
+            .iter()
+            .any(|item| item.def_id == "item.manual_jianhe")
+    );
+    sect(&mut g, Leave);
+    sect(&mut g, Join);
+    assert!(g.sect_view().member.is_none());
+}

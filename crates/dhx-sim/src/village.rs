@@ -39,6 +39,8 @@ impl Village {
                 (
                     npc.id.clone(),
                     Resident {
+                        deceased: false,
+                        relocated: false,
                         hunger: 0,
                         copper: START_COPPER,
                         favor: 0,
@@ -77,7 +79,9 @@ impl Village {
         let mut workers = 0;
         let mut money = u128::from(s.treasury);
         for person in s.people.values() {
-            if person.hunger > 100
+            if (person.deceased && person.plan != Plan::Rest)
+                || (person.relocated && person.plan != Plan::Rest)
+                || person.hunger > 100
                 || !(-100..=100).contains(&person.favor)
                 || person.recent.len() > HISTORY
                 || person.recent.iter().any(|e| e.minute > minute)
@@ -129,7 +133,11 @@ impl Village {
         let mut field = s.field;
         let mut budget = s.treasury;
         let daylight = (6..19).contains(&(hour % 24));
-        let mut people: Vec<_> = s.people.values_mut().collect();
+        let mut people: Vec<_> = s
+            .people
+            .values_mut()
+            .filter(|p| !p.deceased && !p.relocated)
+            .collect();
         // 同等条件轮换先后，避免物资紧缺时永久由最小 ID 占用名额。
         if !people.is_empty() {
             let start = (hour % people.len() as u64) as usize;
@@ -171,7 +179,11 @@ impl Village {
     pub(crate) fn advance(&mut self, start: u64, end: u64) {
         for hour in (start / 60 + 1)..=(end / 60) {
             let s = &mut self.0;
-            for p in s.people.values_mut() {
+            for p in s
+                .people
+                .values_mut()
+                .filter(|p| !p.deceased && !p.relocated)
+            {
                 match p.plan {
                     Plan::Harvest => {
                         s.field -= 1;
@@ -218,6 +230,8 @@ impl Village {
     ) -> Result<(), (&'static str, &'static str)> {
         if !alive {
             Err(("dead", "重伤时无法请客"))
+        } else if p.relocated {
+            Err(("relocated", "此人已迁出石灯渡"))
         } else if !nearby {
             Err(("out_of_range", "走到对方身边才能请客"))
         } else if p.hunger < APPETITE || p.plan == Plan::AfterMeal {
@@ -330,6 +344,11 @@ pub(crate) fn view(world: &mut World) -> VillageView {
     let s = &village.0;
     let mut residents: Vec<_> = locals
         .iter(world)
+        .filter(|(_, n)| {
+            s.people
+                .get(&n.def_id)
+                .is_some_and(|p| !p.deceased && !p.relocated)
+        })
         .filter_map(|(at, n)| {
             let p = s.people.get(&n.def_id)?;
             let nearby = pos.dist(at.0) <= INTERACT_RADIUS;

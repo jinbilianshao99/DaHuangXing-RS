@@ -1,4 +1,45 @@
 # 测试报告（TEST REPORT）
+## 0.9.0 宗门风云 · 深度审查修复与复测（2026-12-20 11:45–12:00）
+
+Windows x86_64，Godot 4.7.2，Linux 构建使用 WSL Ubuntu 24.04。本表为深度审查后的最终复测；日志在本机 artifacts 目录，截图在 artifacts/screenshots。
+
+| 检查 | 实测 |
+|---|---|
+| cargo fmt --all -- --check | 通过 |
+| cargo check --workspace --all-targets --locked | 通过 |
+| cargo clippy --workspace --all-targets --locked -- -D warnings | 通过 |
+| cargo test --workspace --locked | **134 项通过，0 失败**。新增 `society_regressions.rs` 8项（含跨区迁居、师承地图、职级晋升、职级权限与玩家宗门战兵力）；原 120 项 v0.8.0 回归与既有 v0.9.0 测试全部通过，见 v090c_check.log |
+| cargo build --workspace --release --locked | Windows 成功，见 v090_check.log |
+| cargo build -p dhx-godot --release --locked --offline | WSL 成功，见 v090_release.log |
+| python scripts/gen_maps.py 与 dhx validate --data data | 地图与内容校验通过（8 图、31 物品、8 敌人定义），Godot 数据副本同步，见 v090_check.log |
+| dhx replay --file fixtures/m1.replay.json --verify-hash | 17283 tick，功德 30，铜钱 493，状态摘要及三项数值一致 |
+| Godot --headless --path godot --script res://tests/smoke.gd | **36 项通过，0 失败**。含 v0.9.0 迁移、存档往返、名册接口，见 review09_smoke.log / v090_check.log |
+| Godot --headless --path godot --quit-after 600 --script res://tests/ui_smoke.gd | **66 项通过，0 失败**。宗门的名册、大事记、720p 与藏经阁停招，见 v090_ui.log |
+| Godot --path godot --fixed-fps 60 --disable-vsync --script res://tests/e2e_play.gd | Windows 1280×720 实窗，**92 项通过，0 失败，39 张截图**。主线战斗、狼王、谷内采集、冲关、两座山门进出、散修遗刻、存读档，见 e2e_v090.log |
+
+### 深度审查发现并修复
+
+1. **递补弟子入错山门**：`society::next_day` 按名册序号奇偶择师，B 树中 `adept.bailu` 递补者会加入青玄剑宗，百草灵谷长期缺值守。修复为 `adept.<key>` 优先回到对应 `HALLS` 分院，新增回归 `fallen_adept_successor_returns_to_the_vacant_hall`。
+2. **空席冻结战事**：`strength.contains(&0)` 在已开战时也提前返回，`war_days` 永不递减。修复为仅和平期暂缓新争端；已开战事逐日扣军需并结算。新增回归 `active_war_still_counts_down_when_one_hall_is_vacant`。
+3. **死亡人数与战后伤亡**：死亡门人扣减入门偏好人数；战事结算日败方折损境界最低门人，复用 `Practitioner.died` 与午夜死亡流程。新增回归 `defeated_hall_loses_a_real_member_and_the_village_accounts_for_it`，覆盖村账 `deceased`、行程缓存清理与读档一致性。
+4. **跨区迁居**：拜师者写入 `Practitioner.home_map`，石灯渡村账 `relocated=true` 冻结收支活动；午夜同步标记迁出并从当前地图移除实体与行程缓存，避免快照往返哈希漂移。战殁/寿尽清空 `home_map`；读档校验迁居与村账一致。新增 `relocated_villager_leaves_village_account_and_reads_back`、`sect_assignment_records_the_sect_home_map`。
+5. **职级晋升**：新增 `SectAction::Promote` 与 `SectLedger.member_rank`，外门→内门→真传→长老需 15/45/90 门贡及炼气/筑基/结丹；晋升扣贡、发出 `SectRankUp`，退出师门清空职级。回归 `promotion_requires_contribution_and_realm_and_persists`。
+6. **门禁脚本错误**：首跑 `ALL CHECKS PASSED` 日志同时出现 `panels.gd` 的 `rank_label` GDScript 类型推断错误与 `main.gd` 加载失败；修复为显式 `String` 类型后重跑，门禁日志 `SCRIPT ERROR/Parse error` 计数为0，冒烟36项通过。
+7. **职级权限与玩家兵力**：捐药按职级 3/6/9/12 株，药库上限仍24；请授本门功法门贡 3/2/1/1。玩家本宗境界与职级按 `1 + 境界索引×3 + 职级×2` 计入本宗兵力，参与灵脉战争胜负；回归 `rank_unlocks_larger_donation_and_cheaper_study`、`player_rank_contributes_to_sect_war_strength`。
+8. **UI 格式字符串类型**：首轮窗口 E2E 因 `donate_amount` 数组下标推断失败且捐药按钮格式占位符数量不匹配，出现 `SCRIPT ERROR`、`拜入百草灵谷` 与读档传承检查失败；显式 `int` 类型并拆分为两个参数后，最终 E2E **92 PASS / 0 FAIL / 39截图**。最终 NSIS 收尾晚于清单生成，已按实际产物重写 `SHA256SUMS.txt`。
+
+### 未覆盖
+
+- 宗门战仍为三日战略层比较，没有实时战场、战线/士气/补给细分、多宗外交或跨区迁居；战后固定损失一名门人未经长期平衡。
+- 人工目视审美、Linux桌面图形、长期平衡压测、cargo audit/deny、Miri 未执行；旧 Godot 项目迁移未做。
+
+## 发行验证
+
+- `scripts/build_release.ps1` 退出码0，含职级晋升与 UI 类型修复的 Windows/Linux 导出版均 `DHX_SELFTEST_OK`，见 `v090c_release.log`。
+- WSL Ubuntu-24.04 使用显式临时目录 `/tmp/dhx-v9c-final` 安装；安装器自动自检通过，安装版再次独立自检输出 `digest=2559cf7d…bcf04 map=map.shidengdu hp=340 tick=0 generation=1`，README/NOTICES 含 v0.9.0；`uninstall.sh` 后目录不存在，`LINUX_V9C_UNINSTALL_OK`。
+- `Get-FileHash` 对 `SHA256SUMS.txt` 三项均 True；NSIS BOM `EF BB BF`；tar 12项，无 tests/ 或 dungeon/。
+- 未实际安装 Windows NSIS 包，避免改动当前用户注册表和快捷方式；Windows 导出程序自检已覆盖同包内容。未执行 cargo audit/deny 或 Miri。
+
 ## 0.8.0 雾汀问道 · 2026-12-20
 
 Windows x86_64，Godot 4.7.2，Linux 构建使用 WSL Ubuntu 24.04。下表仅列最终复测。日志在本机 artifacts 目录，截图在 artifacts/screenshots。

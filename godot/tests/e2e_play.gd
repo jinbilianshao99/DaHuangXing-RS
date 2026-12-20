@@ -578,7 +578,16 @@ func _run() -> void:
 		check(studied,"交药换贡并领取百露丹经")
 	await _close_panel()
 	await _drive_to(_tile_px(Vector2i(30,8)),6.0,180)
+	await _drive_to(_tile_px(Vector2i(32,8)),6.0,180)
+	await _visit_sect("bailu")
 	await _drive_to(_tile_px(Vector2i(18,8)),6.0,800)
+	var west := [Vector2i(18,2),Vector2i(10,2),Vector2i(10,7),Vector2i(6,7),Vector2i(6,8)]
+	for point in west:
+		await _drive_to(_tile_px(point),5.0,480)
+	await _visit_sect("jianhe")
+	west.reverse()
+	for point in west:
+		await _drive_to(_tile_px(point),5.0,480)
 	await _drive_to(_tile_px(Vector2i(18,25)),9.0,1000)
 	await _tap_key(KEY_G)
 	await _frames(5)
@@ -1185,3 +1194,22 @@ func _forest_loop() -> bool:
 	await _drive_to(_tile_px(Vector2i(40, 23)), 12.0, 600)
 	await _shot("12_village_return")
 	return true
+
+
+func _visit_sect(key: String) -> void:
+	await _tap_key(KEY_G)
+	await _frames(6)
+	check(_view().get("map")=="map."+key,"进入山门 "+key)
+	if _view().get("map")!="map."+key:
+		return
+	await _drive_to(_tile_px(Vector2i(16,10)),6.0,500)
+	await _shot("28_"+key)
+	await _drive_to(_tile_px(Vector2i(16,6)),6.0,250)
+	await _tap_key(KEY_G)
+	await _frames(5)
+	check(_panel_kind()=="sect" and _find_button("拜入外门 · 需炼气境")==null,"藏经阁不接收新弟子")
+	await _close_panel()
+	await _drive_to(_tile_px(Vector2i(16,20)),6.0,700)
+	await _tap_key(KEY_G)
+	await _frames(5)
+	check(_view().get("map")=="map.wuting","下山返回雾汀谷 "+key)

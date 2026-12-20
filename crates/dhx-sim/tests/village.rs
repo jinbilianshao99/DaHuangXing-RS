@@ -240,6 +240,7 @@ fn retreat_matches_realtime_for_village_and_lifespan() {
         MINUTES_PER_DAY as u32
     );
     assert_eq!(village(&batch), village(&real));
+    assert_eq!(batch.sect_view(), real.sect_view());
     assert!(village(&batch).grown > 0);
     assert!(village(&batch).people.values().all(|p| p.recent.len() <= 6));
 }

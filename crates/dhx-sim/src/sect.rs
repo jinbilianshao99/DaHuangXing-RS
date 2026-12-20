@@ -10,18 +10,41 @@ use dhx_content::types::RecipeIO;
 use dhx_model::{
     Pos,
     command::SectAction,
+    event::EventKind,
     realm::Realm,
     save::{Hall, SectLedger},
 };
 
-const HALLS: [(&str, u64, &str); 2] = [
+pub(crate) const HALLS: [(&str, u64, &str); 2] = [
     ("sect.jianhe", 3101, "jianhe"),
     ("sect.bailu", 3102, "bailu"),
 ];
+pub(crate) const RANK_LABELS: [&str; 4] = ["外门", "内门", "真传", "长老"];
+/// 晋升到下一职级所需门贡：外门→内门15、内门→真传45、真传→长老90。
+pub(crate) const RANK_CONTRIBUTION: [u32; 3] = [15, 45, 90];
+/// 晋升到下一职级所需的最低大境界索引。
+pub(crate) const RANK_REALM: [u8; 3] = [
+    Realm::QiRefining.index(),
+    Realm::Foundation.index(),
+    Realm::GoldenCore.index(),
+];
+/// 各职级单次捐药数量与门贡（内门以上可大额捐药）。
+pub(crate) const RANK_DONATION: [u32; 4] = [3, 6, 9, 12];
+/// 各职级请授本门功法所需门贡（真传及以上减免）。
+pub(crate) const RANK_STUDY_COST: [u32; 4] = [3, 2, 1, 1];
+
+/// 玩家本门职级对宗门战兵力的贡献：境界基础 + 职级加成。
+pub(crate) fn player_power(realm_index: u8, rank: u8) -> u32 {
+    1 + u32::from(realm_index) * 3 + u32::from(rank) * 2
+}
 #[derive(Resource)]
 pub(crate) struct Sects(pub SectLedger);
 impl Sects {
-    pub fn restore(mut ledger: SectLedger) -> Result<Self, SimError> {
+    pub fn restore(
+        mut ledger: SectLedger,
+        reg: &dhx_content::ContentRegistry,
+        day: u64,
+    ) -> Result<Self, SimError> {
         if ledger == SectLedger::default() {
             for (id, _, _) in HALLS {
                 ledger.halls.insert(
@@ -40,27 +63,14 @@ impl Sects {
             || ledger
                 .member
                 .as_ref()
-                .map_or(ledger.contribution != 0, |id| {
+                .map_or(ledger.contribution != 0 || ledger.member_rank != 0, |id| {
                     ledger.halls.get(id).is_none_or(|h| h.hostile)
                 })
         {
             return Err(SimError::InvalidSave("分院或师承记录不一致".into()));
         }
+        crate::society::restore(&mut ledger.society, reg, day)?;
         Ok(Self(ledger))
-    }
-    pub fn advance(&mut self, start: u64, end: u64) {
-        for day in start + 1..=end {
-            for (id, h) in &mut self.0.halls {
-                // 药谷两日一收，剑宗三日一收。每日可供一名弟子行功。
-                if day.is_multiple_of(if id == "sect.bailu" { 2 } else { 3 }) {
-                    h.herbs = (h.herbs + 5).min(24);
-                }
-                if h.herbs >= 2 {
-                    h.herbs -= 2;
-                    h.training_days = h.training_days.saturating_add(1);
-                }
-            }
-        }
     }
 }
 
@@ -97,7 +107,10 @@ fn execute(
     action: SectAction,
 ) -> Result<&'static str, &'static str> {
     use SectAction::*;
-    if nearest_interactable(world).is_none_or(|it| it.target != site) {
+    let nearby = nearest_interactable(world).ok_or("请靠近传功弟子或遗刻")?;
+    let home =
+        nearby.target.starts_with("hall.") && nearby.target.replacen("hall.", "sect.", 1) == site;
+    if nearby.target != site && !home {
         return Err("请靠近传功弟子或遗刻");
     }
     let reg = world.resource::<RegistryRes>().0.clone();
@@ -124,6 +137,9 @@ fn execute(
     };
     match action {
         Join => {
+            if home || !crate::society::open(ledger.society.day) {
+                return Err("仅在开山日由雾汀谷接引弟子收徒");
+            }
             if ledger.member.is_some() {
                 return Err("已有师承，需先退出原门派");
             }
@@ -161,23 +177,53 @@ fn execute(
             let mut s = world.resource_mut::<Sects>();
             s.0.member = None;
             s.0.contribution = 0;
+            s.0.member_rank = 0;
             Ok("已离开师门，保留所学，门贡清零。")
         }
         Donate if member => {
-            if ledger.halls[site].herbs > 21 {
+            let amount = RANK_DONATION[ledger.member_rank as usize];
+            if ledger.halls[site].herbs + amount > 24 {
                 return Err("药库已满，请待弟子行功后再来");
             }
             if !consume_item(
                 &mut world.resource_mut::<PlayerData>(),
                 crate::cultivation::HERB,
-                3,
+                amount,
             ) {
-                return Err("需要三株灵草");
+                return Err("灵草不足");
             }
             let mut s = world.resource_mut::<Sects>();
-            s.0.halls.get_mut(site).ok_or("分院已关闭")?.herbs += 3;
-            s.0.contribution = s.0.contribution.saturating_add(3);
-            Ok("灵草已入药库，门贡 +3。")
+            s.0.halls.get_mut(site).ok_or("分院已关闭")?.herbs += amount;
+            s.0.contribution = s.0.contribution.saturating_add(amount);
+            Ok("灵草已入药库。")
+        }
+        Promote if member => {
+            if ledger.member_rank >= 3 {
+                return Err("已是长老，职级已满");
+            }
+            let need = RANK_CONTRIBUTION[ledger.member_rank as usize];
+            if ledger.contribution < need {
+                return Err("门贡不足，暂不能晋升");
+            }
+            if realm < RANK_REALM[ledger.member_rank as usize] {
+                return Err("境界不足，暂不能晋升");
+            }
+            let rank = ledger.member_rank + 1;
+            let label = RANK_LABELS[rank as usize];
+            {
+                let mut s = world.resource_mut::<Sects>();
+                s.0.contribution -= need;
+                s.0.member_rank = rank;
+            }
+            crate::util::emit(
+                world,
+                EventKind::SectRankUp {
+                    sect: site.into(),
+                    rank,
+                    label: label.to_string(),
+                },
+            );
+            Ok("晋升成功，已耗门贡。")
         }
         Study | Inscribe | TraceSword => {
             let manual = format!("item.manual_{key}");
@@ -185,8 +231,9 @@ fn execute(
             {
                 return Err("已持有或习得此传承");
             }
-            if action == Study && (!member || ledger.contribution < 3) {
-                return Err("需本门弟子及三点门贡");
+            let study_cost = RANK_STUDY_COST[ledger.member_rank as usize];
+            if action == Study && (!member || ledger.contribution < study_cost) {
+                return Err("需本门弟子及足够门贡");
             }
             if action == Inscribe && realm < Realm::GoldenCore.index() {
                 return Err("结丹后方能参透道卷");
@@ -208,7 +255,7 @@ fn execute(
                 return Err("行囊已满，无法收卷");
             }
             if action == Study {
-                world.resource_mut::<Sects>().0.contribution -= 3;
+                world.resource_mut::<Sects>().0.contribution -= study_cost;
             } else {
                 consume_item(
                     &mut world.resource_mut::<PlayerData>(),

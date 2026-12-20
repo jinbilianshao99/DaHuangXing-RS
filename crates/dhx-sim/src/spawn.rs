@@ -83,6 +83,15 @@ pub fn spawn_map_entities(world: &mut World, map_id: &str) {
         .map(|(_, s)| s.clone())
         .collect();
     for (index, n) in map.npcs.iter().enumerate() {
+        let person = world.resource::<crate::sect::Sects>().0.society.people[&n.id].clone();
+        if person.died.is_some()
+            || person
+                .home_map
+                .as_deref()
+                .is_some_and(|home| home != map.id)
+        {
+            continue;
+        }
         let id = 1_000_000_000 + index as u64;
         let saved = cached.iter().find(|s| s.def_id == n.id);
         let pos = saved.map(|s| s.pos).unwrap_or_else(|| tile_center(n.pos));
@@ -111,24 +120,8 @@ pub fn spawn_map_entities(world: &mut World, map_id: &str) {
             },
         ));
     }
-    for (index, it) in map.interactables.iter().enumerate() {
-        if crate::sect::spawn_hostile(world, it.id.as_str(), tile_center(it.pos)) {
-            continue;
-        }
-        let id = 1_100_000_000 + index as u64;
-        world.spawn((
-            DomainEntity(id),
-            Position(tile_center(it.pos)),
-            Interactable {
-                id: it.id.clone(),
-                kind: it.kind.clone(),
-                label: it.label.clone(),
-                text: it.text.clone(),
-                target_map: it.target_map.clone(),
-                target_pos: it.target_pos,
-            },
-        ));
-    }
+    sites(world, map, false);
+    spawn_duty(world, &map.id);
     let dead: HashSet<u64> = world.resource::<DeadEnemies>().ids.clone();
     for e in &map.enemies {
         if dead.contains(&e.id) {
@@ -224,4 +217,100 @@ pub fn travel_to(world: &mut World, map_id: &str, tile: [i32; 2]) -> Result<(), 
         },
     );
     Ok(())
+}
+
+fn sites(world: &mut World, map: &dhx_content::types::MapDef, refresh: bool) {
+    for (index, it) in map.interactables.iter().enumerate() {
+        let sects = &world.resource::<crate::sect::Sects>().0;
+        if refresh && sects.halls.get(&it.id).is_none_or(|h| h.hostile) {
+            continue;
+        }
+        if sects.halls.get(&it.id).is_some_and(|h| !h.hostile)
+            && !crate::society::open(sects.society.day)
+        {
+            continue;
+        }
+        if crate::sect::spawn_hostile(world, it.id.as_str(), tile_center(it.pos)) {
+            continue;
+        }
+        let id = 1_100_000_000 + index as u64;
+        world.spawn((
+            DomainEntity(id),
+            Position(tile_center(it.pos)),
+            Interactable {
+                id: it.id.clone(),
+                kind: it.kind.clone(),
+                label: it.label.clone(),
+                text: it.text.clone(),
+                target_map: it.target_map.clone(),
+                target_pos: it.target_pos,
+            },
+        ));
+    }
+}
+
+pub(crate) fn refresh_envoys(world: &mut World) {
+    let reg = world.resource::<RegistryRes>().0.clone();
+    let Some(map) = reg.map(&world.resource::<CurrentMap>().id) else {
+        return;
+    };
+    if matches!(map.id.as_str(), "map.jianhe" | "map.bailu") {
+        let old = world
+            .query::<(Entity, &Interactable)>()
+            .iter(world)
+            .find(|(_, it)| it.id.starts_with("adept."))
+            .map(|(e, _)| e);
+        if let Some(e) = old {
+            world.despawn(e);
+        }
+        spawn_duty(world, &map.id);
+        return;
+    }
+    if map.id != "map.wuting" {
+        return;
+    }
+    let old: Vec<_> = world
+        .query::<(Entity, &Interactable)>()
+        .iter(world)
+        .filter(|(_, it)| it.id.starts_with("sect."))
+        .map(|(e, _)| e)
+        .collect();
+    for e in old {
+        world.despawn(e);
+    }
+    sites(world, map, true);
+}
+
+// 山门值守弟子开山时外出接引，闭山后才可在本门见到。
+fn spawn_duty(world: &mut World, map: &str) {
+    let s = &world.resource::<crate::sect::Sects>().0.society;
+    if crate::society::open(s.day) {
+        return;
+    }
+    let Some(key) = map.strip_prefix("map.") else {
+        return;
+    };
+    let id = format!("adept.{key}");
+    let Some(p) = s.people.get(&id) else { return };
+    if p.sect.as_deref() != Some(format!("sect.{key}").as_str()) {
+        return;
+    }
+    let label = format!("值守 · {}", p.name);
+    let text = format!(
+        "{} · {}。本门弟子可往北面藏经阁换卷，拜师请等开山后去雾汀谷。",
+        p.name,
+        p.stage.label_with_realm(p.realm)
+    );
+    world.spawn((
+        DomainEntity(1_200_000_000),
+        Position(tile_center([19, 16])),
+        Interactable {
+            id,
+            kind: "sign".into(),
+            label,
+            text,
+            target_map: None,
+            target_pos: None,
+        },
+    ));
 }

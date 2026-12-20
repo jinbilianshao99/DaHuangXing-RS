@@ -14,7 +14,7 @@ func _initialize() -> void:
 	print("== dhx smoke test ==")
 	var session = GameSession.new()
 	check(session != null, "GameSession class instantiated")
-	check(session.version() == "0.8.0", "bridge version")
+	check(session.version() == "0.9.0", "bridge version")
 	var data_dir := ProjectSettings.globalize_path("res://data")
 	var saves_root := ProjectSettings.globalize_path("user://dhx-smoke-saves")
 	var setup_res: Dictionary = JSON.parse_string(session.setup(data_dir, saves_root))

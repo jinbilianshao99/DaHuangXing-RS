@@ -66,6 +66,16 @@ func _run() -> void:
 		await process_frame
 		check(panels.find_child("JournalResidents", true, false).get_child_count() == 7, "journal lists seven local residents")
 		check(panels.find_child("InviteMeal", true, false).disabled, "distant invitations disabled")
+		check(panels.find_child("ModalPanel",true,false).size.y <= 700, "journal fits at 720p")
+		panels.find_child("Society",true,false).pressed.emit()
+		await process_frame
+		check(panels.find_child("SocietyRows",true,false).get_child_count() == 10, "all practitioners listed")
+		check(panels.find_child("ModalPanel",true,false).size.y <= 700, "society fits at 720p")
+		panels.find_child("FlipSociety",true,false).pressed.emit()
+		await process_frame
+		check(panels.find_child("SocietyRows",true,false).get_child_count() == 1, "new world has an empty history hint")
+		panels.open_sect("hall.jianhe")
+		check(panels.find_child("Sect_join",true,false) == null, "no joining at archive")
 		panels.close()
 		for branch in ["sect.jianhe","sect.bailu","stele.wuting"]:
 			panels.open_sect(branch)

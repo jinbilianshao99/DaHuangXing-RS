@@ -2,7 +2,7 @@
 
 ## v0.8.0
 
-按需调用 get_village() 读取在场村民及村账，get_sects() 读取 member、contribution、halls。新命令为 invite_meal（npc）、rest_day、refine_pill、sect（site 和 action）。分院动作是 join、donate、study、leave、attack，遗刻动作是 trace_sword 和 inscribe。交互距离及资源由 Rust 在收到命令时再验。采集仍走 interact，产出 gathered 事件。
+按需调用 get_village() 读取在场村民及村账，get_sects() 读取 member、contribution、member_rank、halls 和 society。member_rank 为 0外门/1内门/2真传/3长老，退出师门清零；晋升动作 promote 需本门弟子并满足门贡与境界。society.day 为开局起经过的整日，余数 day % 6 小于 2 时开山。people 以 NPC ID 记录 age_days、died、sect、manual、realm、stage、progress、duty、generation 和 home_map，died 为 null 表示在世；home_map 为已迁入的山门地图 id，null 表示仍居石灯渡。vein 记录灵脉归属，tension、war_days、wars 分别为争端值、剩余战日和已结算战争数，news 按时间正序保留 24 条。村民在石灯渡村账中的 relocated=true 表示已迁出，迁出后不再参与买饭做工与请客；藏经阁 hall.* 使用对应 sect.* 下发门务指令。新命令为 invite_meal（npc）、rest_day、refine_pill、sect（site 和 action）。分院动作是 join、donate、study、leave、attack，遗刻动作是 trace_sword 和 inscribe。交互距离及资源由 Rust 在收到命令时再验。采集仍走 interact，产出 gathered 事件。
 
 版本 **0.7.0**。所有方法在 GDScript 中通过 `GameSession`（GDExtension 注册类）调用；入参与返回值均为 JSON 字符串（Godot 解析后所有数字是 float，整数请用 `int()` 转换）。v0.7.0 方法名与命令不变；`version()` 返回 `"0.7.0"`；`TechniqueView` 增熟练度字段、`combat_summary` 为当前档位缩放后的被动；`SkillView.mana_cost` 为实际耗蓝；事件增 `technique_mastery_up{technique,name,rank,label}`；`PlayerSave.technique_proficiency` 为 `{功法id:累计点}` 映射，缺省空。
 
