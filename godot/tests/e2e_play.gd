@@ -694,6 +694,32 @@ func _run() -> void:
 	check(str(v_loaded.get("map", "")) == "map.shidengdu", "读档恢复地图 石灯渡")
 	check(_has_item(v_loaded.get("inventory",[]),"item.manual_bailu"),"读档保留门派传承")
 	check(_any_equipped(v_loaded), "读档恢复已穿戴装备")
+	# 只让读档后的内存世界过日，直至实际派出使者。通过真实按键和点击打开外交页。
+	var restored: GameSession = main.get_session()
+	var visiting := false
+	for _day in range(36):
+		restored.enqueue_command(JSON.stringify({"type":"rest_day"}))
+		restored.step(0.05)
+		var ledger: Dictionary = JSON.parse_string(restored.get_sects())
+		if not ledger.society.get("envoy_targets", {}).is_empty():
+			visiting = true
+			break
+	check(visiting, "玩家未干涉，宗门自行派出使者")
+	await _tap_key(KEY_N)
+	await _frames(4)
+	for button_id in ["Society", "OpenDiplomacy", "ReturnSociety"]:
+		var tab := _panel().find_child(button_id,true,false) as Button
+		if tab == null:
+			check(false, "宗门往来入口缺失 " + button_id)
+			break
+		await _click_button(tab.text)
+		await _frames(4)
+		if button_id == "OpenDiplomacy":
+			var pairs := _panel().find_child("AffinityRows",true,false) as Container
+			check(pairs != null and pairs.get_child_count() == 6, "宗门往来列出六对关系")
+			await _shot("29_diplomacy")
+	var roster := _panel().find_child("SocietyRows",true,false) as Container
+	check(roster != null and roster.get_child_count() == 12, "宗门往来可返回名册")
 	print("  e2e fight frames=", _fight_frames)
 	_finish()
 

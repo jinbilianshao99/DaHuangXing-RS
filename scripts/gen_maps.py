@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Generate data/maps.toml (v0.9.0): enlarged 石灯渡 village + enterable house
+"""Generate data/maps.toml (v0.10.0): enlarged 石灯渡 village + enterable house
 interiors + enlarged 黑风林 forest, with NPC routines/topics and validation."""
 import io, sys
 from collections import deque

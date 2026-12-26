@@ -1,15 +1,17 @@
 //! 按世界日结算，不读取玩家位置或指令。按稳定 ID 排序，保证批量闭关与逐日推进一致。
+pub(crate) mod diplomacy;
+
 use std::collections::BTreeMap;
 
 use crate::{
     SimError,
     cultivation::lifespan_of,
-    sect::{HALLS, Sects, alliance_of, name_of, player_power},
+    sect::{HALLS, Sects, name_of, player_power},
 };
 use dhx_content::ContentRegistry;
 use dhx_model::{
     Realm, Stage,
-    save::{DAYS_PER_YEAR, DeathCause, Duty, Practitioner, Society},
+    save::{DAYS_PER_YEAR, DeathCause, Duty, Hall, Practitioner, Society},
 };
 
 const YEAR: u64 = DAYS_PER_YEAR as u64;
@@ -99,13 +101,17 @@ pub fn restore(s: &mut Society, reg: &ContentRegistry, day: u64) -> Result<(), S
         || !(-100..=100).contains(&s.relations)
         || s.truce_days > 30
         || (s.war_days > 0 && s.truce_days > 0)
+        || s.talks_due && (s.wars == 0 || s.truce_days != 0 || s.war_days != 0 || s.tension != 0)
         || s.assignments.iter().any(|(id, task)| {
             task.trim().is_empty() || s.people.get(id).is_none_or(|p| p.died.is_some())
         })
         || s.duties.keys().ne(s.assignments.keys())
-        || s.duties
-            .iter()
-            .any(|(id, _)| s.people.get(id).is_none_or(|p| p.died.is_some()))
+        || s.duties.iter().any(|(id, duty)| {
+            s.people
+                .get(id)
+                .is_none_or(|p| p.died.is_some() || (*duty == Duty::Envoy && p.sect.is_none()))
+        })
+        || !diplomacy::valid(s)
         || !s.people.keys().eq(initial.people.keys())
         || s.people.values().any(|p| {
             !p.realm.accepts(p.stage)
@@ -126,6 +132,24 @@ pub fn restore(s: &mut Society, reg: &ContentRegistry, day: u64) -> Result<(), S
     {
         return Err(SimError::InvalidSave("修士名册或灵脉战况不合法".into()));
     }
+    // 旧档只有出使职责而无目标：校验通过后补选唯一对盟并回填，同时让当日摘要写明目的地。
+    let mut backfill = Vec::new();
+    for (id, duty) in &s.duties {
+        if *duty != Duty::Envoy || s.envoy_targets.contains_key(id) {
+            continue;
+        }
+        let Some(origin) = s.people.get(id).and_then(|p| p.sect.as_deref()) else {
+            continue;
+        };
+        if let Some(target) = diplomacy::envoy_target(s, origin) {
+            backfill.push((id.clone(), target.to_owned()));
+        }
+    }
+    for (id, target) in backfill {
+        s.assignments
+            .insert(id.clone(), format!("出使{}，携灵草修好", name_of(&target)));
+        s.envoy_targets.insert(id, target);
+    }
     Ok(())
 }
 
@@ -139,6 +163,39 @@ fn assign(
 ) {
     assignments.insert(id.to_owned(), text);
     duties.insert(id.to_owned(), duty);
+}
+
+/// 遣使：选定唯一对盟目的地，耗一株灵草，同时增进全局两盟关系与两宗好感。
+fn dispatch_envoy(
+    s: &mut Society,
+    halls: &mut BTreeMap<String, Hall>,
+    assignments: &mut BTreeMap<String, String>,
+    duties: &mut BTreeMap<String, Duty>,
+    envoy_targets: &mut BTreeMap<String, String>,
+    id: &str,
+    site: &str,
+) -> bool {
+    let Some(target) = diplomacy::envoy_target(s, site) else {
+        return false;
+    };
+    let Some(hall) = halls.get_mut(site) else {
+        return false;
+    };
+    if hall.herbs == 0 {
+        return false;
+    }
+    hall.herbs -= 1;
+    shift_relations(s, ENVOY_RELATION_GAIN);
+    diplomacy::shift_affinity(s, site, target, diplomacy::ENVOY_AFFINITY_GAIN);
+    assign(
+        assignments,
+        duties,
+        id,
+        Duty::Envoy,
+        format!("出使{}，携灵草修好", name_of(target)),
+    );
+    envoy_targets.insert(id.to_owned(), target.to_owned());
+    true
 }
 
 fn record(s: &mut Society, text: String) {
@@ -201,12 +258,18 @@ impl Sects {
         let s = &mut self.0.society;
         s.day += 1;
         let day = s.day;
+        // 停战刚结束的次日先消费待议盟标记并评估同盟，再按新同盟派差；固定收药周期仍按宗门既定历法。
+        let talks_due = std::mem::take(&mut s.talks_due);
+        if talks_due && let Some(news) = diplomacy::maybe_realign(s, &self.0.halls) {
+            record(s, news);
+        }
         let mut notes = Vec::new();
         let mut strength = player_power;
         let mut members = [0i32; HALLS.len()];
         let mut contribution = [0u32; HALLS.len()];
         let mut assignments: BTreeMap<String, String> = BTreeMap::new();
         let mut duties: BTreeMap<String, Duty> = BTreeMap::new();
+        let mut envoy_targets: BTreeMap<String, String> = BTreeMap::new();
         for h in &HALLS {
             let Some(hall) = self.0.halls.get_mut(h.site) else {
                 continue;
@@ -381,18 +444,17 @@ impl Sects {
                 let herbs = self.0.halls.get(site).map_or(0, |h| h.herbs);
                 let trainable = s.people.get(id).is_some_and(|p| can_train(p, reg));
                 if slot == 0 && diplomacy_open && s.relations < 100 && herbs >= 1 {
-                    if let Some(hall) = self.0.halls.get_mut(site) {
-                        hall.herbs -= 1;
-                    }
-                    shift_relations(s, ENVOY_RELATION_GAIN);
-                    envoys += 1;
-                    assign(
+                    if dispatch_envoy(
+                        s,
+                        &mut self.0.halls,
                         &mut assignments,
                         &mut duties,
+                        &mut envoy_targets,
                         id,
-                        Duty::Envoy,
-                        "出使邻盟，携灵草修好".into(),
-                    );
+                        site,
+                    ) {
+                        envoys += 1;
+                    }
                 } else if herbs >= 2 && trainable {
                     if let Some(hall) = self.0.halls.get_mut(site) {
                         hall.herbs -= 2;
@@ -420,18 +482,17 @@ impl Sects {
                         format!("入山采药，为{}补入灵草", hall_name),
                     );
                 } else if diplomacy_open && s.relations < 100 && herbs >= 1 {
-                    if let Some(hall) = self.0.halls.get_mut(site) {
-                        hall.herbs -= 1;
-                    }
-                    shift_relations(s, ENVOY_RELATION_GAIN);
-                    envoys += 1;
-                    assign(
+                    if dispatch_envoy(
+                        s,
+                        &mut self.0.halls,
                         &mut assignments,
                         &mut duties,
+                        &mut envoy_targets,
                         id,
-                        Duty::Envoy,
-                        "出使邻盟，携灵草修好".into(),
-                    );
+                        site,
+                    ) {
+                        envoys += 1;
+                    }
                 } else {
                     assign(
                         &mut assignments,
@@ -485,18 +546,17 @@ impl Sects {
                 let slot = (day as usize + i + k) % 6;
                 let herbs = self.0.halls.get(site).map_or(0, |h| h.herbs);
                 if slot == 0 && diplomacy_open && s.relations < 100 && herbs >= 1 {
-                    if let Some(hall) = self.0.halls.get_mut(site) {
-                        hall.herbs -= 1;
-                    }
-                    shift_relations(s, ENVOY_RELATION_GAIN);
-                    envoys += 1;
-                    assign(
+                    if dispatch_envoy(
+                        s,
+                        &mut self.0.halls,
                         &mut assignments,
                         &mut duties,
+                        &mut envoy_targets,
                         id,
-                        Duty::Envoy,
-                        "出使邻盟，携灵草修好".into(),
-                    );
+                        site,
+                    ) {
+                        envoys += 1;
+                    }
                 } else if herbs < 24 {
                     if let Some(hall) = self.0.halls.get_mut(site) {
                         hall.herbs = (hall.herbs + GATHER_HERBS).min(24);
@@ -519,36 +579,31 @@ impl Sects {
                 }
             }
         }
-        // 盟内援药：同盟富余分院向缺药分院实拨灵草，两院库存一增一减，不凭空生成。
-        for alliance in 0..2 {
-            let pair: Vec<usize> = HALLS
-                .iter()
-                .enumerate()
-                .filter(|(_, h)| h.alliance == alliance)
-                .map(|(i, _)| i)
-                .collect();
+        // 盟内援药：按当日同盟，富余分院向缺药分院实拨灵草，两院库存一增一减，不凭空生成。
+        for pair in diplomacy::blocs(s) {
             if pair.len() != 2 {
                 continue;
             }
             for (needy, donor) in [(pair[0], pair[1]), (pair[1], pair[0])] {
-                let needy_herbs = self.0.halls.get(HALLS[needy].site).map_or(0, |h| h.herbs);
-                let donor_herbs = self.0.halls.get(HALLS[donor].site).map_or(0, |h| h.herbs);
+                let needy_herbs = self.0.halls.get(needy).map_or(0, |h| h.herbs);
+                let donor_herbs = self.0.halls.get(donor).map_or(0, |h| h.herbs);
                 if needy_herbs < AID_THRESHOLD && donor_herbs > AID_KEEP {
                     let amount = (AID_THRESHOLD - needy_herbs)
                         .min(donor_herbs - AID_KEEP)
                         .min(24 - needy_herbs);
                     if amount > 0 {
-                        if let Some(hall) = self.0.halls.get_mut(HALLS[donor].site) {
+                        if let Some(hall) = self.0.halls.get_mut(donor) {
                             hall.herbs -= amount;
                         }
-                        if let Some(hall) = self.0.halls.get_mut(HALLS[needy].site) {
+                        if let Some(hall) = self.0.halls.get_mut(needy) {
                             hall.herbs += amount;
                         }
+                        diplomacy::on_aid(s, donor, needy, amount);
                         notes.push(format!(
                             "{}援药{}株与{}，同盟共守药库",
-                            name_of(HALLS[donor].site),
+                            name_of(donor),
                             amount,
-                            name_of(HALLS[needy].site)
+                            name_of(needy)
                         ));
                     }
                 }
@@ -563,7 +618,10 @@ impl Sects {
             };
             if !hall_members[index].is_empty() {
                 contribution[index] += hall.herbs;
-                strength[h.alliance] += contribution[index];
+                let bloc = diplomacy::alliance_of(s, h.site);
+                if let Some(total) = strength.get_mut(bloc) {
+                    *total += contribution[index];
+                }
             }
         }
         if envoys > 0 {
@@ -575,8 +633,11 @@ impl Sects {
         }
         if s.war_days == 0 {
             if s.truce_days > 0 {
-                // 停战期只倒数，不在期满当日立刻重启战端。
+                // 停战期只倒数，不在期满当日立刻重启战端；数到零且有过战史才安排次日议盟。
                 s.truce_days -= 1;
+                if s.truce_days == 0 && s.wars > 0 {
+                    s.talks_due = true;
+                }
             } else if !strength.contains(&0) {
                 // 兵源未齐时暂不升级争端；已经开战的战事则必须逐日结算，不能被空缺席位冻结。
                 let scarce = self.0.halls.values().any(|h| h.herbs < 3);
@@ -585,6 +646,7 @@ impl Sects {
                     s.tension = 0;
                     s.war_days = 3;
                     shift_relations(s, -WAR_DECLARE_RELATION_DROP);
+                    diplomacy::on_war_declared(s);
                     record(s, "四宗为雾汀灵脉开战，征调药库支援前线".into());
                 }
             }
@@ -595,8 +657,11 @@ impl Sects {
             s.war_days -= 1;
             if s.war_days == 0 {
                 // 占领方需分兵守矿，平局由进攻方夺取；两盟皆无人时由原守方保留灵脉。
-                let defender =
-                    usize::from(s.vein.as_deref().is_some_and(|site| alliance_of(site) == 1));
+                let defender = usize::from(
+                    s.vein
+                        .as_deref()
+                        .is_some_and(|site| diplomacy::alliance_of(s, site) == 1),
+                );
                 if s.vein.is_some() {
                     strength[defender] = strength[defender].saturating_sub(5);
                 }
@@ -611,7 +676,7 @@ impl Sects {
                 let winner_site = HALLS
                     .iter()
                     .enumerate()
-                    .filter(|(_, h)| h.alliance == winner)
+                    .filter(|(_, h)| diplomacy::alliance_of(s, h.site) == winner)
                     .max_by_key(|(i, h)| {
                         (
                             contribution[*i],
@@ -628,6 +693,7 @@ impl Sects {
                     format!("{}夺得雾汀灵脉，每日增收一株灵草", name_of(winner_site)),
                 );
                 shift_relations(s, -WAR_SETTLE_RELATION_DROP);
+                diplomacy::on_war_settled(s);
                 let truce = truce_for(s.relations);
                 s.truce_days = truce;
                 record(s, format!("两盟议和停战{truce}日，期满再争灵脉"));
@@ -635,7 +701,7 @@ impl Sects {
                 let loser = 1 - winner;
                 let loser_herbs: u32 = HALLS
                     .iter()
-                    .filter(|h| h.alliance == loser)
+                    .filter(|h| diplomacy::alliance_of(s, h.site) == loser)
                     .filter_map(|h| self.0.halls.get(h.site))
                     .map(|h| h.herbs)
                     .sum();
@@ -643,13 +709,13 @@ impl Sects {
                     p.died.is_none()
                         && p.sect
                             .as_deref()
-                            .is_some_and(|site| alliance_of(site) == loser)
+                            .is_some_and(|site| diplomacy::alliance_of(s, site) == loser)
                 });
                 let victim = if loser_herbs < CASUALTY_PROVISION_FLOOR {
                     // 败方前锋分院先承担伤亡；院内值守弟子先于客卿与村民。
                     HALLS
                         .iter()
-                        .filter(|h| h.alliance == loser)
+                        .filter(|h| diplomacy::alliance_of(s, h.site) == loser)
                         .find(|h| {
                             s.people
                                 .values()
@@ -707,8 +773,13 @@ impl Sects {
             .into_iter()
             .filter(|(id, _)| s.people.get(id).is_some_and(|p| p.died.is_none()))
             .collect();
+        let living_envoy_targets: BTreeMap<String, String> = envoy_targets
+            .into_iter()
+            .filter(|(id, _)| s.people.get(id).is_some_and(|p| p.died.is_none()))
+            .collect();
         s.assignments = living_assignments;
         s.duties = living_duties;
+        s.envoy_targets = living_envoy_targets;
     }
 }
 
@@ -723,9 +794,10 @@ pub fn midnight(world: &mut bevy_ecs::world::World) {
         let rank = sects.0.member_rank;
         let mut out = [0u32; 2];
         if let Some(member) = member.as_deref()
-            && let Some(alliance) = HALLS.iter().find(|h| h.site == member).map(|h| h.alliance)
+            && let Some(site) = HALLS.iter().find(|h| h.site == member).map(|h| h.site)
+            && let Some(slot) = out.get_mut(diplomacy::alliance_of(&sects.0.society, site))
         {
-            out[alliance] = player_power(pd.cultivation.realm.index(), rank);
+            *slot = player_power(pd.cultivation.realm.index(), rank);
         }
         out
     };

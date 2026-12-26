@@ -102,6 +102,17 @@ func _run() -> void:
 			var expected_b := "同盟：乙盟　%s　｜　%s" % [parts_b[0], parts_b[1]]
 			check(text_a == expected_a, "society 甲盟 label matches actual roster, herbs and vein (expected=%s got=%s)" % [expected_a, text_a])
 			check(text_b == expected_b, "society 乙盟 label matches actual roster, herbs and vein (expected=%s got=%s)" % [expected_b, text_b])
+		panels.find_child("OpenDiplomacy",true,false).pressed.emit()
+		await process_frame
+		var pairs := panels.find_child("AffinityRows",true,false) as Container
+		check(pairs != null and pairs.get_child_count() == 6, "all six sect pairs visible before the first day")
+		var missions := panels.find_child("EnvoyRows",true,false) as Container
+		check(missions != null and missions.get_child_count() == 1, "empty mission list has a hint")
+		var modal := panels.find_child("ModalPanel",true,false) as Control
+		check(modal.size.x <= 860 and modal.size.y <= 700, "diplomacy page fits at 720p")
+		panels.find_child("ReturnSociety",true,false).pressed.emit()
+		await process_frame
+		check(panels.find_child("SocietyRows",true,false).get_child_count() == 12, "return to full roster from diplomacy")
 		panels.find_child("FlipSociety",true,false).pressed.emit()
 		await process_frame
 		check(panels.find_child("SocietyRows",true,false).get_child_count() == 1, "new world has an empty history hint")
@@ -314,8 +325,70 @@ func _run() -> void:
 		check(marked == 1, "exactly one vein holder after war")
 		panels.close()
 
+		# 改盟后按实际归属核对摘要，在有使者出访时逐条核对目的地。
+		var names := {"sect.jianhe":"青玄剑宗","sect.tiangong":"天工阁","sect.bailu":"百草灵谷","sect.wanshou":"万兽山"}
+		var checked_pact := false
+		var checked_envoy := false
+		for _day in range(360):
+			session.enqueue_command(JSON.stringify({"type":"rest_day"}))
+			session.step(0.05)
+			var current: Dictionary = JSON.parse_string(session.get_sects()).society
+			var sides: Dictionary = current.get("alliances",{})
+			var destinations: Dictionary = current.get("envoy_targets",{})
+			if not checked_pact and sides.get("sect.tiangong",0) == 1:
+				panels.open_society()
+				await process_frame
+				var left := panels.find_child("SocietyAllianceA",true,false) as Label
+				var right := panels.find_child("SocietyAllianceB",true,false) as Label
+				for site in names:
+					check(left.text.contains(names[site]) == (sides[site] == 0) and right.text.contains(names[site]) == (sides[site] == 1), "new alliance includes %s on the correct side" % names[site])
+				panels.find_child("OpenDiplomacy",true,false).pressed.emit()
+				await process_frame
+				var relations := panels.find_child("AffinityRows",true,false) as Container
+				var scores: Dictionary = current.get("affinity",{})
+				for a in names:
+					for b in names:
+						if a >= b:
+							continue
+						var score := int(scores.get(a + "|" + b,0))
+						var expected_side := "同盟" if sides[a] == sides[b] else "跨盟"
+						var matched := 0
+						for pair in relations.get_children():
+							var pair_text := _label_text(pair)
+							if pair_text.contains(names[a]) and pair_text.contains(names[b]) and pair_text.contains(expected_side) and int(pair.get_child(-1).text) == score:
+								matched += 1
+						check(matched == 1, "pair %s and %s shows live relationship and score" % [names[a],names[b]])
+				checked_pact = true
+				panels.close()
+			if not checked_envoy and not destinations.is_empty():
+				panels.open_society()
+				panels.find_child("OpenDiplomacy",true,false).pressed.emit()
+				await process_frame
+				var visits := panels.find_child("EnvoyRows",true,false) as Container
+				check(visits.get_child_count() == destinations.size(), "envoy list has one row per mission")
+				for id in destinations:
+					var traveller: Dictionary = current.people[id]
+					var found := false
+					for visit in visits.get_children():
+						var line := _label_text(visit)
+						if line.contains(traveller.name) and line.contains(names[traveller.sect]) and line.contains(names[destinations[id]]):
+							found = true
+					check(found, "envoy %s origin and destination match current orders" % traveller.name)
+				checked_envoy = true
+				panels.close()
+			if checked_envoy and checked_pact:
+				break
+		check(checked_envoy and checked_pact, "autonomous missions and a new pact reached the UI")
 		hud.add_toast("冒烟测试提示", "info")
 		check(hud.toast_count() > 0, "hud accepts toasts")
 
 	print("== ui smoke result: %d failures ==" % failures)
 	quit(0 if failures == 0 else 1)
+
+func _label_text(node: Node) -> String:
+	var text := ""
+	if node is Label:
+		return (node as Label).text
+	for child in node.get_children():
+		text += _label_text(child)
+	return text

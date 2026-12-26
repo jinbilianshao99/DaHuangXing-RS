@@ -1,5 +1,21 @@
 # 测试报告（TEST REPORT）
 
+## 0.10.0 · 宗门往来（战后议盟与定向出使）开发验证（2026-12-26）
+
+- Windows 运行 `scripts/check.ps1` 返回 0。通过 `cargo fmt --all -- --check`、`cargo check --workspace --all-targets --locked`、`cargo clippy --workspace --all-targets --locked -- -D warnings`、`cargo test --workspace --locked`（148 通过、0 失败）、`cargo build --workspace --release --locked` 与 Godot 基础冒烟（36 通过、0 失败）。
+- `cargo test --locked -p dhx-sim --test society_regressions -- --nocapture` 共 22 项通过，已计入上述 148 项。种子 2026、雾汀谷、仅休息 360 次，共结算 16 场战争、208 次出使。过日计数 17、40、153 出现改盟，对应界面的第 18、41、154 日。连续和反复读档两路逐日一致，数据仅代表此场景。
+- Godot 4.7.2 运行 `--headless --path godot --script res://tests/ui_smoke.gd`，110 通过、0 失败。以当前模拟数据核查新盟归属、六对好感、使者去向和返回名册。
+- `--fixed-fps 60 --disable-vsync --path godot --script res://tests/e2e_play.gd` 实窗 101 通过、0 失败，42 张截图。见本地 `artifacts/screenshots/29_diplomacy.png`，第 20 日万兽山与百草灵谷互派使者。
+- WSL 运行 `cargo build -j 2 --offline --release --locked -p dhx-godot`。两端导出自检均通过，初始摘要一致。试玩产物独立放在 `dist/diplomacy-1226/release/`，三份文件 SHA-256 复核通过。Windows 使用 7-Zip 测试 NSIS 包，解包后的 12 个游戏文件与打包载荷一致，运行自检成功。未运行 Windows 安装向导，以保留现有安装和系统注册信息。Linux 在隔离的 WSL 用户目录中安装、自检、再次自检和卸载成功，未验证 Linux 图形界面。发版时版本统一升至 0.10.0「宗门往来」，最终产物与远端发布见下节。
+
+### v0.10.0 发版验证（2026-12-26）
+
+- 版本号统一升至 0.10.0「宗门往来」：Cargo.toml/Cargo.lock、桥接版本（由 CARGO_PKG_VERSION 派生）、godot/export_presets.cfg、godot/project.godot、scripts/package_release.py、安装器脚本与 README-release/THIRD_PARTY_NOTICES；game.rs 中旧档迁移用的历史 0.9.0 判断保持不变。
+- 版本号变更使快照 game_version 变化：dhx simulate --seed 2026 重生成回放夹具，tick 17283、功德 30、铜钱 493、completed/reload_verified 与玩法结果不变，state_hash 更新为 c3e0777b…7711。
+- scripts/check.ps1 退出码 0，ALL CHECKS PASSED，日志脚本错误 0（artifacts/v0100_check.log）；cargo test --workspace --locked 148 通过 / 0 失败；桥接冒烟 36 PASS。
+- ui_smoke.gd 110 PASS / 0 failed（artifacts/v0100_ui.log）；窗口 e2e_play.gd 101 PASS / 0 FAIL / 42 截图（artifacts/v0100_e2e.log，含「宗门往来列出六对关系」与返回名册）。
+- 发行包：Windows 33,977,001 字节、Linux 安装器 35,901,676 字节、tar.gz 35,897,240 字节；两平台导出版自检 DHX_SELFTEST_OK；WSL 隔离目录 /tmp/dhx-v0100-final 安装→自动自检→再次自检→卸载通过（digest f4df3f18…d68d，LINUX_V0100_UNINSTALL_OK）；SHA256SUMS.txt 三项与 Get-FileHash 一致；NSIS BOM EF BB BF；tar 12 项无 tests/ 或 dungeon/。
+
 ## 0.9.0 · 四宗外交、差事与地图出勤（2026-12-20 晚）
 
 本轮从上一轮留下的外交工作树继续：先修复 `sect.rs` 捐药溢出义诊时对 `VecDeque` 误用 `.push` 的编译错误并统一格式，确认外交基线全绿；随后实现「差事出勤」——`Society.duties` 记录结构化差事，山门地图门人按当日差事出现在药田、藏经阁前、山门、仓廪或环山道，出使者离山并在对盟山门以「使者」牌作客。

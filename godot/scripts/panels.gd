@@ -133,7 +133,7 @@ func _set_message(msg: String, ok: bool) -> void:
 	_msg_label.add_theme_color_override("font_color", DhxTheme.JADE_BRIGHT if ok else DhxTheme.CINNABAR)
 	_msg_label.visible = msg != ""
 
-func _footer(box: VBoxContainer, close_text: String = "关闭 (Esc)") -> void:
+func _footer(box: VBoxContainer, close_text: String = "关闭 (Esc)") -> HBoxContainer:
 	box.add_child(DhxTheme.separator())
 	var row := DhxTheme.hbox(10)
 	row.alignment = BoxContainer.ALIGNMENT_END
@@ -144,6 +144,7 @@ func _footer(box: VBoxContainer, close_text: String = "关闭 (Esc)") -> void:
 	btn.pressed.connect(close)
 	row.add_child(btn)
 	box.add_child(row)
+	return row
 
 func close() -> void:
 	if _kind == "":
@@ -1191,7 +1192,7 @@ func open_society(history: bool = false) -> void:
 	var s: Dictionary = book.society
 	var assignments: Dictionary = s.get("assignments", {})
 	var box := _reset("society",860)
-	var sect_names := {"sect.jianhe":"青玄剑宗","sect.tiangong":"天工阁","sect.bailu":"百草灵谷","sect.wanshou":"万兽山"}
+	var sect_names: Dictionary = _society_sect_names()
 	var realms := {"mortal":"凡人","qi_refining":"炼气","foundation":"筑基","golden_core":"结丹","nascent_soul":"元婴"}
 	var stages := {"early":"前期","middle":"中期","late":"后期","peak":"圆满"}
 	var manuals := {"tech.yinqi":"引气诀","tech.jianhe":"剑河真解","tech.bailu":"百露丹经","tech.guixu":"归墟道卷","tech.tiangong":"天工解谱","tech.wanshou":"万兽驯经"}
@@ -1204,6 +1205,8 @@ func open_society(history: bool = false) -> void:
 	var diplomacy_text: String = "外交　双盟关系 %d（-100～100）　｜　" % relations
 	if war_days > 0:
 		diplomacy_text += "交战中，%d 天后决胜" % war_days
+	elif s.get("talks_due", false):
+		diplomacy_text += "停战期满，明日议盟"
 	else:
 		diplomacy_text += "停战剩余 %d 天" % maxi(0, truce_days)
 	var diplomacy: Label = DhxTheme.label(diplomacy_text, 15, DhxTheme.GOLD if war_days > 0 else DhxTheme.JADE_BRIGHT)
@@ -1215,27 +1218,49 @@ func open_society(history: bool = false) -> void:
 			var home := str(p.sect)
 			living_by_sect[home] = int(living_by_sect.get(home, 0)) + 1
 	var vein_owner := str(s.vein) if s.vein != null else ""
-	var alliances := [
-		{"name": "甲盟", "node": "SocietyAllianceA", "sites": ["sect.jianhe", "sect.tiangong"]},
-		{"name": "乙盟", "node": "SocietyAllianceB", "sites": ["sect.bailu", "sect.wanshou"]},
+	var alliance_map: Dictionary = s.get("alliances", {})
+	var alliance_a_sites: Array[String] = []
+	var alliance_b_sites: Array[String] = []
+	for site_key in sect_names:
+		var site: String = str(site_key)
+		if _society_alliance_id(site, alliance_map) == 0:
+			alliance_a_sites.append(site)
+		else:
+			alliance_b_sites.append(site)
+	var alliance_rows: Array = [
+		{"name": "甲盟", "node": "SocietyAllianceA", "sites": alliance_a_sites},
+		{"name": "乙盟", "node": "SocietyAllianceB", "sites": alliance_b_sites},
 	]
-	for alliance in alliances:
-		var alliance_line := ""
-		for site in alliance.sites:
+	for alliance_value in alliance_rows:
+		var alliance: Dictionary = alliance_value
+		var alliance_line: String = ""
+		var members: Array = alliance["sites"]
+		for site_value in members:
+			var site: String = str(site_value)
 			var hall: Dictionary = book.halls.get(site, {})
 			if alliance_line != "":
 				alliance_line += "　｜　"
 			alliance_line += "%s：存活门人 %d　灵草 %d / 24" % [sect_names[site], int(living_by_sect.get(site, 0)), int(hall.get("herbs", 0))]
 			if vein_owner == site:
 				alliance_line += "　◆占据灵脉"
-		var summary := DhxTheme.label("同盟：%s　%s" % [alliance.name, alliance_line], 15, DhxTheme.JADE_BRIGHT)
-		summary.name = str(alliance.node)
+		if alliance_line == "":
+			alliance_line = "暂无宗门"
+		var summary: Label = DhxTheme.label("同盟：%s　%s" % [str(alliance["name"]), alliance_line], 15, DhxTheme.JADE_BRIGHT)
+		summary.name = str(alliance["node"])
 		summary.tooltip_text = "缺药会加剧争端"
+		summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(summary)
+	var actions := DhxTheme.hbox(10)
+	actions.name = "SocietyActions"
 	var flip := DhxTheme.button("查看修士名册" if history else "查看大事记 · 最近二十四条","PaperButton")
 	flip.name = "FlipSociety"
 	flip.pressed.connect(open_society.bind(not history))
-	box.add_child(flip)
+	actions.add_child(flip)
+	var diplomacy_button := DhxTheme.button("宗门往来","PaperButton")
+	diplomacy_button.name = "OpenDiplomacy"
+	diplomacy_button.pressed.connect(open_diplomacy)
+	actions.add_child(diplomacy_button)
+	box.add_child(actions)
 	# ScrollContainer 的最小高度会随名册行数增长；用定高容器把滚动区与 860×700 预算隔离。
 	var scroll_wrap := Control.new()
 	scroll_wrap.name = "SocietyScrollWrap"
@@ -1291,3 +1316,102 @@ func open_society(history: bool = false) -> void:
 			action_label.tooltip_text = action
 			row.add_child(action_label)
 	_footer(box)
+
+func _society_sect_names() -> Dictionary:
+	return {"sect.jianhe":"青玄剑宗","sect.tiangong":"天工阁","sect.bailu":"百草灵谷","sect.wanshou":"万兽山"}
+
+func _society_alliance_id(site: String, alliances: Dictionary) -> int:
+	var original := 1 if site in ["sect.bailu", "sect.wanshou"] else 0
+	return int(alliances.get(site, original))
+
+func _society_affinity_key(first: String, second: String) -> String:
+	return first + "|" + second if first < second else second + "|" + first
+
+# 两条等长刻度共用中点。左侧为交恶，右侧为交好，数字保留精确值。
+func _affinity_row(first: String, second: String, allies: bool, score: int) -> HBoxContainer:
+	var row := DhxTheme.hbox(12)
+	var names := DhxTheme.label("%s　与　%s" % [first,second],16)
+	names.custom_minimum_size.x = 230
+	row.add_child(names)
+	var relation := DhxTheme.label("同盟" if allies else "跨盟",16,DhxTheme.GOLD if allies else DhxTheme.MUTED)
+	row.add_child(relation)
+	var scale := DhxTheme.hbox(2)
+	scale.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var cold := DhxTheme.CINNABAR.lightened(0.22)
+	for sign_value in [-1, 1]:
+		var bar := ProgressBar.new()
+		bar.custom_minimum_size.y = 9
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.fill_mode = ProgressBar.FILL_END_TO_BEGIN if sign_value < 0 else ProgressBar.FILL_BEGIN_TO_END
+		bar.value = maxi(0, score * int(sign_value))
+		DhxTheme.apply_bar(bar, cold if sign_value < 0 else DhxTheme.JADE)
+		scale.add_child(bar)
+	row.add_child(scale)
+	var tint := DhxTheme.JADE_BRIGHT if score > 0 else (cold if score < 0 else DhxTheme.MUTED)
+	var value := DhxTheme.label("%+d" % score if score != 0 else "0",16,tint)
+	value.custom_minimum_size.x = 58
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(value)
+	return row
+
+func open_diplomacy() -> void:
+	var book: Dictionary = JSON.parse_string(str(session.get_sects()))
+	var s: Dictionary = book.society
+	var sect_names: Dictionary = _society_sect_names()
+	var alliance_map: Dictionary = s.get("alliances", {})
+	var affinity: Dictionary = s.get("affinity", {})
+	var envoy_targets: Dictionary = s.get("envoy_targets", {})
+	var box := _reset("society",860)
+	var status := "停战期满次日，四宗会商议盟约。"
+	if s.get("talks_due", false):
+		status = "停战已满，明日四宗将商议盟约。"
+	elif int(s.get("war_days", 0)) > 0:
+		status = "战事未平，各宗暂缓遣使与议盟。"
+	_header(box,"宗门往来　·　第 %d 日" % (int(s.day)+1),status)
+	var scroll_wrap := Control.new()
+	scroll_wrap.name = "DiplomacyScrollWrap"
+	scroll_wrap.custom_minimum_size = Vector2(0.0, 360.0)
+	scroll_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(scroll_wrap)
+	var scroll := ScrollContainer.new()
+	scroll.name = "DiplomacyScroll"
+	scroll_wrap.add_child(scroll)
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var content := DhxTheme.vbox(10)
+	content.name = "DiplomacyContent"
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(content)
+	content.add_child(DhxTheme.label("四宗好感　　交恶 −100　／　中立 0　／　交好 +100",17,DhxTheme.GOLD))
+	var affinity_rows := DhxTheme.vbox(6)
+	affinity_rows.name = "AffinityRows"
+	affinity_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(affinity_rows)
+	var sites: Array = sect_names.keys()
+	for i in range(sites.size()):
+		for j in range(i + 1, sites.size()):
+			var first: String = str(sites[i])
+			var second: String = str(sites[j])
+			var score := int(affinity.get(_society_affinity_key(first, second),0))
+			var allies := _society_alliance_id(first, alliance_map) == _society_alliance_id(second, alliance_map)
+			affinity_rows.add_child(_affinity_row(sect_names[first],sect_names[second],allies,score))
+	content.add_child(DhxTheme.separator())
+	content.add_child(DhxTheme.label("当日使者",18,DhxTheme.GOLD))
+	var envoy_rows := DhxTheme.vbox(6)
+	envoy_rows.name = "EnvoyRows"
+	envoy_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(envoy_rows)
+	if envoy_targets.is_empty():
+		var empty_label: Label = DhxTheme.label("今日暂无使者出使。",16,DhxTheme.MUTED)
+		envoy_rows.add_child(empty_label)
+	else:
+		for id in envoy_targets:
+			var person: Dictionary = s.people[id]
+			var journey := "%s　　%s　→　%s" % [person.name, sect_names[person.sect], sect_names[envoy_targets[id]]]
+			envoy_rows.add_child(DhxTheme.label(journey,16,DhxTheme.JADE_BRIGHT))
+	var back_row := _footer(box)
+	var back := DhxTheme.button("返回名册","PaperButton",160.0)
+	back.name = "ReturnSociety"
+	back.pressed.connect(open_society.bind(false))
+	back_row.add_child(back)
+	back_row.move_child(back,0)

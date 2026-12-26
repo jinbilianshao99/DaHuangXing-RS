@@ -19,6 +19,7 @@ pub(crate) struct HallDef {
     pub site: &'static str,
     pub id: u64,
     pub key: &'static str,
+    /// 既定同盟编号，仅作缺省同盟与固定收药周期；当日同盟以 `Society::alliances` 为准。
     pub alliance: usize,
 }
 
@@ -49,14 +50,6 @@ pub(crate) const HALLS: [HallDef; 4] = [
     },
 ];
 pub(crate) const NAMES: [&str; 4] = ["青玄剑宗", "天工阁", "百草灵谷", "万兽山"];
-
-pub(crate) fn alliance_of(site: &str) -> usize {
-    HALLS
-        .iter()
-        .find(|h| h.site == site)
-        .map(|h| h.alliance)
-        .unwrap_or(0)
-}
 
 pub(crate) fn name_of(site: &str) -> &'static str {
     HALLS

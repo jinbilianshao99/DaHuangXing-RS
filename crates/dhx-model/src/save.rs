@@ -298,12 +298,24 @@ pub struct Society {
     /// 战后停战剩余日数：0..=30。旧档缺省为 0。
     #[serde(default, skip_serializing_if = "is_zero_u8")]
     pub truce_days: u8,
+    /// 停战期满后的次日待议盟：仅在 `truce_days` 从 1 倒数到 0 且已有战史时置位，派差前消费一次。
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub talks_due: bool,
     /// 在世者 id -> 当日中文行动摘要，每日重算；旧档缺省为空。
     #[serde(default, skip_serializing_if = "is_empty_map")]
     pub assignments: BTreeMap<String, String>,
     /// 在世者 id -> 当日差事类型，与 `assignments` 同键同源；供地图出勤与对话读取。
     #[serde(default, skip_serializing_if = "is_empty_map")]
     pub duties: BTreeMap<String, Duty>,
+    /// 当日四宗同盟：宗门 site -> 0甲/1乙；空则沿用 `HALLS` 的既定同盟。
+    #[serde(default, skip_serializing_if = "is_empty_map")]
+    pub alliances: BTreeMap<String, u8>,
+    /// 无向宗门好感：两 site 字典序以 `|` 连接 -> -100..=100，缺省为 0。
+    #[serde(default, skip_serializing_if = "is_empty_map")]
+    pub affinity: BTreeMap<String, i16>,
+    /// 当日出使门人 id -> 唯一目的宗门 site；旧档缺省为空。
+    #[serde(default, skip_serializing_if = "is_empty_map")]
+    pub envoy_targets: BTreeMap<String, String>,
 }
 
 /// 门人当日差事。由世界日结算统一安排，视图、地图出勤与对话共用同一份记录。
@@ -336,6 +348,10 @@ pub enum Duty {
 
 fn is_zero_i16(value: &i16) -> bool {
     *value == 0
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 fn is_zero_u8(value: &u8) -> bool {

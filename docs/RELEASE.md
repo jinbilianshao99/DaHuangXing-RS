@@ -1,5 +1,32 @@
 # 发行与安装（RELEASE）
-## 0.9.0 宗门风云
+## 0.10.0 宗门往来（2026-12-26，最新发布）
+
+[GitHub Release 下载](https://github.com/jinbilianshao99/DaHuangXing-RS/releases/tag/v0.10.0)。Windows 双击 `dist/release/DaHuangXing-RS-v0.10.0-windows-x86_64-setup.exe`；Linux 解压同目录 tar.gz，或执行：
+
+```bash
+bash dist/release/DaHuangXing-RS-v0.10.0-linux-x86_64-installer.sh --dir "$HOME/Games/DaHuangXing-RS" --yes
+```
+
+### 本地产物与校验
+
+| 文件 | 字节数 | SHA-256 |
+|---|---:|---|
+| `DaHuangXing-RS-v0.10.0-windows-x86_64-setup.exe` | 33,977,001 | `1948a171a18a4ea11c73c25352cab5783444b408e71d8ee9630cd32ed3389a1c` |
+| `DaHuangXing-RS-v0.10.0-linux-x86_64-installer.sh` | 35,901,676 | `3eab408a4e7a85fa0fe10dcef37a6afb38af1ce33233c80ed36bd52cf168c81b` |
+| `DaHuangXing-RS-v0.10.0-linux-x86_64.tar.gz` | 35,897,240 | `38d4bc1bb4f4877ee4fd9abc65a929246f113778f233cbbba355de6c66670071` |
+
+`SHA256SUMS.txt` 只列当前 v0.10.0 三项；`Get-FileHash` 逐项复核一致。NSIS 脚本前三字节为 `EF BB BF`，tar 含 12 项（可执行文件、桥接库、8 个 data TOML、README、NOTICES），无 tests/ 或 dungeon/。
+
+### 本轮验证
+
+- `scripts/check.ps1` 退出码 0，`ALL CHECKS PASSED`，日志脚本错误 0，见 `artifacts/v0100_check.log`；Rust 148 项、桥接冒烟 36 项。
+- `ui_smoke.gd` 110 PASS / 0 failed；窗口 `e2e_play.gd` 101 PASS / 0 FAIL / 42 截图（含宗门往来页），见 `docs/TEST_REPORT.md`。
+- `scripts/build_release.ps1` 退出码 0；Windows/Linux 导出版均输出 `DHX_SELFTEST_OK`（digest `f4df3f18…d68d`），见 `artifacts/v0100_release.log`。
+- WSL Ubuntu-24.04 使用隔离目录 `/tmp/dhx-v0100-final` 安装 v0.10.0：安装器自动自检通过，安装版再次独立自检输出 `DHX_SELFTEST_OK`，README/NOTICES 含 v0.10.0；`uninstall.sh` 后目录不存在。`LINUX_V0100_UNINSTALL_OK`，WSL 退出码 0。
+- 未实际运行 Windows 安装向导，避免改动现有安装与注册表；Windows 导出版自检覆盖同包内容。未执行 cargo audit/deny/Miri。
+- 本版同时包含未单独发布的 v0.9.0 开发版全部内容（四宗扩图、职级、差事出勤等）；下方 v0.9.0 记录保留为历史。
+
+## 0.9.0 宗门风云（开发版记录，未单独发布）
 
 [GitHub Release 下载](https://github.com/jinbilianshao99/DaHuangXing-RS/releases/tag/v0.9.0)（远端发布状态以仓库发布页为准）。Windows 双击 `dist/release/DaHuangXing-RS-v0.9.0-windows-x86_64-setup.exe`；Linux 解压同目录 tar.gz，或执行：
 

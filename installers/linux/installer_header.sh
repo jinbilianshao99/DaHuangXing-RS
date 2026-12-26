@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# DaHuangXing-RS v0.9.0 — Linux x86_64 安装器（可指定安装目录）
+# DaHuangXing-RS v0.10.0 — Linux x86_64 安装器（可指定安装目录）
 # 用法：
-#   bash DaHuangXing-RS-v0.9.0-linux-x86_64-installer.sh                 # 交互式询问安装目录
-#   bash DaHuangXing-RS-v0.9.0-linux-x86_64-installer.sh --dir /opt/DaHuangXing-RS --yes
-#   bash DaHuangXing-RS-v0.9.0-linux-x86_64-installer.sh --dir ~/Games/DHX
+#   bash DaHuangXing-RS-v0.10.0-linux-x86_64-installer.sh                 # 交互式询问安装目录
+#   bash DaHuangXing-RS-v0.10.0-linux-x86_64-installer.sh --dir /opt/DaHuangXing-RS --yes
+#   bash DaHuangXing-RS-v0.10.0-linux-x86_64-installer.sh --dir ~/Games/DHX
 # 环境变量：DHX_SKIP_SELFTEST=1 跳过安装后的无头自检
 set -euo pipefail
 
 APP_NAME="DaHuangXing-RS"
 APP_TITLE="凡人问仙录·大荒行"
-APP_VERSION="0.9.0"
+APP_VERSION="0.10.0"
 DEFAULT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/DaHuangXing-RS"
 INSTALL_DIR=""
 ASSUME_YES=0
@@ -99,7 +99,7 @@ cat > "$APPS_DIR/dahuangxing-rs.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=${APP_TITLE}
-Comment=DaHuangXing-RS v0.9.0 宗门风云
+Comment=DaHuangXing-RS v0.10.0 宗门往来
 Exec="${INSTALL_DIR}/${APP_NAME}.x86_64"
 Path=${INSTALL_DIR}
 Terminal=false

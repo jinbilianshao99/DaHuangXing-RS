@@ -1,5 +1,11 @@
 # 会话交接（HANDOFF）
 
+## 0.10.0 · 宗门往来（战后议盟与定向出使）· 2026-12-26
+
+议盟规则在 `crates/dhx-sim/src/society/diplomacy.rs`，由 `society.rs` 在停战归零后的次日消费 `talks_due`。UI 入口在 `godot/scripts/panels.gd` 的 `open_diplomacy`。用 `cargo test --locked -p dhx-sim --test society_regressions -- --nocapture` 重跑 22 项专项测试和 360 日统计。完整验证见 TEST_REPORT。Windows 和 Linux 扩展已同步，本地试玩产物在 `dist/diplomacy-1226/`。下一步可让使者从山门出发、途中到访和按期返回，继续保证同一人同一时刻只在一地出现。
+
+发版：版本统一升至 **0.10.0「宗门往来」**；`scripts/check.ps1` exit 0，Rust 148、桥接冒烟 36、UI 110、窗口 E2E 101 PASS / 0 FAIL / 42 截图；v0.10.0 三份产物见 [RELEASE.md](RELEASE.md)（Windows 33,977,001 字节、Linux 安装器 35,901,676 字节、tar.gz 35,897,240 字节），WSL 隔离目录安装→自检→再次自检→卸载通过；回放夹具 hash `c3e0777b…7711`。
+
 ## 差事出勤与使者 · 2026-12-20
 
 入口：`crates/dhx-model/src/save.rs` 的 `Duty` 与 `Society.duties`、`crates/dhx-sim/src/society.rs` 的 `assign`/`next_day`、`crates/dhx-sim/src/spawn.rs` 的 `spawn_duty`（点位常量 `HALL_POSTS/GATE_POSTS/STORE_POSTS/COURT_POSTS/GUEST_POSTS`）、`crates/dhx-sim/tests/society_regressions.rs`。接手时修复了 `sect.rs` 义诊溢出对 `VecDeque` 误用 `.push` 的编译错误。山门门人现按当日差事出勤，出使者在对盟山门作客。验证：`scripts/check.ps1` exit 0；`cargo test` 144/0；UI 92/0；窗口 E2E 98 PASS / 0 FAIL / 41 截图；v0.9.0 发行包已重建，Windows/Linux 导出版自检与 WSL `/tmp/dhx-v092-final` 安装→再次自检→卸载通过（digest `f4df3f18…d68d`，夹具 hash `99668b0c…2b09`）。下一步：让同盟按关系重组、让门人差事驱动实际跨图行程，或补出使者的窗口专项 E2E。

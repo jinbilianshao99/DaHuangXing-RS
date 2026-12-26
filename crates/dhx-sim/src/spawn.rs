@@ -337,11 +337,16 @@ fn spawn_duty(world: &mut World, map: &str) {
         let Some(site) = p.sect.as_deref() else {
             continue;
         };
-        let Some(hall) = crate::sect::HALLS.iter().find(|h| h.site == site) else {
+        if !crate::sect::HALLS.iter().any(|h| h.site == site) {
             continue;
-        };
+        }
         let Some(duty) = s.duties.get(id).copied() else {
             continue;
+        };
+        let envoy_target = if duty == Duty::Envoy {
+            crate::society::diplomacy::resolve_envoy_target(s, id, site)
+        } else {
+            None
         };
         let manual = p
             .manual
@@ -409,7 +414,7 @@ fn spawn_duty(world: &mut World, map: &str) {
                     target_pos: None,
                 },
             ));
-        } else if duty == Duty::Envoy && hall.alliance != home.alliance {
+        } else if envoy_target == Some(home.site) {
             let pos = GUEST_POSTS
                 .iter()
                 .copied()

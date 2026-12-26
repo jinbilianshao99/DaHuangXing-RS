@@ -544,7 +544,9 @@ fn diplomacy_respects_truces_and_resumes_identically_after_reload() {
     let mut saw_peace = false;
     let mut saw_mission = false;
     let mut saw_change = false;
-    for _ in 0..120 {
+    let mut realignments = Vec::new();
+    let mut missions = 0;
+    for _ in 0..360 {
         let before = g.sect_view().society;
         rest_day(&mut g);
         rest_day(&mut resumed);
@@ -558,6 +560,39 @@ fn diplomacy_respects_truces_and_resumes_identically_after_reload() {
                 .iter()
                 .all(|(id, task)| now.people[id].died.is_none() && !task.trim().is_empty())
         );
+        let sides = |s: &dhx_model::save::Society, site: &str| {
+            s.alliances
+                .get(site)
+                .copied()
+                .unwrap_or(u8::from(matches!(site, "sect.bailu" | "sect.wanshou")))
+        };
+        if g.sect_view()
+            .halls
+            .keys()
+            .any(|k| sides(&now, k) != sides(&before, k))
+        {
+            assert_eq!(
+                (before.war_days, before.truce_days, before.tension),
+                (0, 0, 0)
+            );
+            assert!(before.wars > 0);
+            assert_eq!(now.alliances.values().filter(|&&a| a == 0).count(), 2);
+            assert!(before.talks_due);
+            realignments.push(now.day);
+        }
+        assert_eq!(
+            now.envoy_targets.len(),
+            now.duties.values().filter(|&&d| d == Duty::Envoy).count()
+        );
+        for (id, target) in &now.envoy_targets {
+            assert_eq!(now.duties[id], Duty::Envoy);
+            let home = now.people[id].sect.as_deref().unwrap();
+            assert_ne!(sides(&now, home), sides(&now, target));
+            assert!(now.people[id].died.is_none());
+            missions += 1;
+        }
+        assert_eq!(now.talks_due, before.truce_days == 1);
+        assert!(now.affinity.values().all(|f| (-100..=100).contains(f)));
         saw_mission |= !now.assignments.is_empty();
         saw_change |= now.relations != before.relations;
         if now.wars > before.wars {
@@ -579,6 +614,11 @@ fn diplomacy_respects_truces_and_resumes_identically_after_reload() {
             assert_eq!(g.sect_view(), resumed.sect_view());
         }
     }
+    eprintln!(
+        "wars={} missions={missions} realignments={realignments:?}",
+        g.sect_view().society.wars
+    );
+    assert!(!realignments.is_empty() && missions > 0);
     assert!(saw_peace && saw_mission && saw_change);
     assert!(g.sect_view().society.wars >= 2);
 }
@@ -589,7 +629,14 @@ fn corrupt_diplomacy_is_rejected_and_missing_fields_default_to_neutral() {
     let data = game.snapshot();
     let mut json = serde_json::to_value(&data).unwrap();
     let society = json["sects"]["society"].as_object_mut().unwrap();
-    for key in ["relations", "truce_days", "assignments"] {
+    for key in [
+        "relations",
+        "truce_days",
+        "assignments",
+        "alliances",
+        "affinity",
+        "envoy_targets",
+    ] {
         society.remove(key);
     }
     let old = Game::from_save(
@@ -757,6 +804,7 @@ fn duties_place_disciples_at_posts_and_envoys_visit_the_rival_alliance() {
         ("adept.bailu", Duty::Guard, "战时守山，护卫百草灵谷山门"),
         ("adept.wanshou", Duty::Haul, "战时运粮，为万兽山押送粮草"),
     ];
+    base.sects.society.envoy_targets.clear();
     for (id, duty, text) in plan {
         base.sects.society.duties.insert(id.into(), duty);
         base.sects
@@ -783,12 +831,27 @@ fn duties_place_disciples_at_posts_and_envoys_visit_the_rival_alliance() {
     let haul = entity(&mut wanshou, "adept.wanshou").expect("运粮弟子应在仓廪");
     assert_eq!((haul.pos.x / 1000, haul.pos.y / 1000), (19, 22));
     assert!(haul.name.starts_with("运粮 · 陆青梧"), "{}", haul.name);
-    // 出使者作为客卿出现在对盟两座山门。
-    for (game, map) in [(bailu, "map.bailu"), (wanshou, "map.wanshou")] {
-        let mut game = game;
-        let guest = entity(&mut game, "envoy.adept.tiangong")
-            .unwrap_or_else(|| panic!("天工阁使者应出使对盟 {}", map));
-        assert!(guest.name.starts_with("使者 · 秦墨白"), "{}", guest.name);
+    // 无目标的旧档也只能在一座山门见到使者；明确派往任一宗时严格按目标出勤。
+    for target in [None, Some("bailu"), Some("wanshou")] {
+        let mut save = base.clone();
+        if let Some(key) = target {
+            save.sects
+                .society
+                .envoy_targets
+                .insert("adept.tiangong".into(), format!("sect.{key}"));
+        }
+        let mut visits = Vec::new();
+        for key in ["bailu", "wanshou"] {
+            let mut game = on_map(save.clone(), &format!("map.{key}"), [22, 28]);
+            if let Some(guest) = entity(&mut game, "envoy.adept.tiangong") {
+                assert!(guest.name.starts_with("使者 · 秦墨白"), "{}", guest.name);
+                visits.push(key);
+            }
+        }
+        assert_eq!(visits.len(), 1);
+        if let Some(key) = target {
+            assert_eq!(visits, [key]);
+        }
     }
     // 同一存档换成停招日之外的日期后，值守弟子在雾汀谷接引，不在本山门出勤。
     let mut open_day = base.clone();
@@ -806,6 +869,7 @@ fn midnight_refresh_keeps_visible_disciples_consistent_with_new_duties() {
     let mut base = g.snapshot();
     base.player.map = "map.jianhe".into();
     base.player.pos = dhx_model::Pos::new(22 * 1000 + 500, 28 * 1000 + 500);
+    base.sects.society.envoy_targets.remove("adept.jianhe");
     base.sects
         .society
         .duties
@@ -845,4 +909,205 @@ fn midnight_refresh_keeps_visible_disciples_consistent_with_new_duties() {
             e.name
         );
     }
+}
+
+fn new_pact() -> std::collections::BTreeMap<String, u8> {
+    [
+        ("sect.jianhe", 0),
+        ("sect.bailu", 0),
+        ("sect.tiangong", 1),
+        ("sect.wanshou", 1),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.into(), v))
+    .collect()
+}
+
+#[test]
+fn negotiations_wait_for_peace_and_follow_bilateral_trust() {
+    let game = valley(28, 8);
+    let mut data = game.snapshot();
+    let s = &mut data.sects.society;
+    s.wars = 1;
+    s.vein = Some("sect.tiangong".into());
+    s.truce_days = 1;
+    for (pair, score) in [
+        ("sect.bailu|sect.jianhe", 90),
+        ("sect.tiangong|sect.wanshou", 90),
+        ("sect.jianhe|sect.tiangong", -80),
+        ("sect.bailu|sect.wanshou", -80),
+    ] {
+        s.affinity.insert(pair.into(), score);
+    }
+    let mut g = Game::from_save(game.registry().clone(), &data).unwrap();
+    rest_day(&mut g);
+    assert_eq!(g.sect_view().society.truce_days, 0);
+    assert_eq!(
+        g.sect_view()
+            .society
+            .alliances
+            .get("sect.bailu")
+            .copied()
+            .unwrap_or(1),
+        1
+    );
+    let mut resumed = Game::from_save(game.registry().clone(), &g.snapshot()).unwrap();
+    rest_day(&mut g);
+    rest_day(&mut resumed);
+    assert_eq!(g.sect_view(), resumed.sect_view());
+    let s = g.sect_view().society;
+    assert_eq!(s.alliances, new_pact());
+    assert_eq!(s.vein.as_deref(), Some("sect.tiangong"));
+    assert!(
+        s.news.iter().any(|line| line.contains("盟")
+            && line.contains("百草灵谷")
+            && line.contains("青玄剑宗"))
+    );
+    assert!(!s.talks_due);
+    // 无兵源时争端可以一直为零，不应把普通和平日视作停战期满。即便好感充足也不重议。
+    data.sects.society.truce_days = 0;
+    let mut ordinary = Game::from_save(game.registry().clone(), &data).unwrap();
+    rest_day(&mut ordinary);
+    assert!(ordinary.sect_view().society.alliances.is_empty());
+    data.sects.society.war_days = 2;
+    let mut war = Game::from_save(game.registry().clone(), &data).unwrap();
+    rest_day(&mut war);
+    assert_eq!(war.sect_view().society.war_days, 1);
+    assert_eq!(
+        war.sect_view()
+            .society
+            .alliances
+            .get("sect.bailu")
+            .copied()
+            .unwrap_or(1),
+        1
+    );
+}
+
+#[test]
+fn new_allies_share_herbs_and_the_war_follows_their_new_sides() {
+    let game = valley(28, 8);
+    let mut data = game.snapshot();
+    data.sects.society.alliances = new_pact();
+    data.sects.halls.get_mut("sect.jianhe").unwrap().herbs = 0;
+    data.sects.halls.get_mut("sect.bailu").unwrap().herbs = 18;
+    let mut g = Game::from_save(game.registry().clone(), &data).unwrap();
+    rest_day(&mut g);
+    let ledger = g.sect_view();
+    assert_eq!(ledger.halls["sect.jianhe"].herbs, 6);
+    assert_eq!(ledger.halls["sect.bailu"].herbs, 13);
+    assert_eq!(ledger.halls["sect.tiangong"].herbs, 4);
+    assert!(ledger.society.affinity["sect.bailu|sect.jianhe"] > 0);
+    // 新甲盟两院协力抵御灵脉守军。按旧盟归属，天工会和剑宗联手获胜。
+    for (k, n) in [
+        ("sect.jianhe", 17),
+        ("sect.bailu", 18),
+        ("sect.tiangong", 24),
+        ("sect.wanshou", 1),
+    ] {
+        data.sects.halls.get_mut(k).unwrap().herbs = n;
+    }
+    data.sects.society.war_days = 1;
+    data.sects.society.vein = Some("sect.tiangong".into());
+    let mut g = Game::from_save(game.registry().clone(), &data).unwrap();
+    rest_day(&mut g);
+    let s = g.sect_view().society;
+    assert_eq!(s.vein.as_deref(), Some("sect.bailu"));
+    assert_eq!(s.alliances, new_pact());
+    assert_eq!(s.affinity["sect.bailu|sect.tiangong"], -10);
+    // 天工转投乙盟。长老玩家只为新乙盟出力，足以补齐守矿造成的缺口。
+    data.sects.member = Some("sect.tiangong".into());
+    data.sects.member_rank = 3;
+    let c = data.player.cultivation.as_mut().unwrap();
+    c.realm = Realm::GoldenCore;
+    c.stage = Stage::Early;
+    let mut player = Game::from_save(game.registry().clone(), &data).unwrap();
+    rest_day(&mut player);
+    assert_eq!(
+        player.sect_view().society.vein.as_deref(),
+        Some("sect.tiangong")
+    );
+}
+
+#[test]
+fn malformed_pacts_affinities_and_envoy_destinations_are_rejected() {
+    let game = valley(28, 8);
+    let data = game.snapshot();
+    let rejects = |bad| assert!(Game::from_save(game.registry().clone(), &bad).is_err());
+    for (key, side) in [("sect.unknown", 0), ("sect.bailu", 1), ("sect.wanshou", 2)] {
+        let mut bad = data.clone();
+        bad.sects.society.alliances = new_pact();
+        bad.sects.society.alliances.insert(key.into(), side);
+        rejects(bad);
+    }
+    let mut bad = data.clone();
+    bad.sects.society.talks_due = true;
+    rejects(bad.clone());
+    bad.sects.society.wars = 1;
+    bad.sects.society.truce_days = 2;
+    rejects(bad);
+    let mut partial = data.clone();
+    partial
+        .sects
+        .society
+        .alliances
+        .insert("sect.jianhe".into(), 0);
+    rejects(partial);
+    for (key, value) in [
+        ("sect.bailu|sect.jianhe", 101),
+        ("sect.bailu|sect.jianhe", -101),
+        ("sect.jianhe|sect.bailu", 1),
+        ("sect.bailu|sect.unknown", 1),
+        ("sect.bailu|sect.bailu", 1),
+        ("sect.bailu", 1),
+    ] {
+        let mut bad = data.clone();
+        bad.sects.society.affinity.insert(key.into(), value);
+        rejects(bad);
+    }
+    for (target, job) in [
+        ("sect.jianhe", Duty::Envoy),
+        ("sect.tiangong", Duty::Envoy),
+        ("sect.unknown", Duty::Envoy),
+        ("sect.bailu", Duty::Train),
+    ] {
+        let mut bad = data.clone();
+        let s = &mut bad.sects.society;
+        let id = "adept.jianhe";
+        s.duties.insert(id.into(), job);
+        s.assignments.insert(id.into(), "奉命办事".into());
+        s.envoy_targets.insert(id.into(), target.into());
+        rejects(bad);
+    }
+}
+
+#[test]
+fn envoy_improves_only_the_visited_relationship_and_returns_after_one_day() {
+    let game = valley(28, 8);
+    let mut data = game.snapshot();
+    // 第三次过日轮到万兽山遣使，偏好天工。另一个潜在目标与其好感保持不变。
+    data.world_minute = 2 * 24 * 60;
+    let s = &mut data.sects.society;
+    s.day = 2;
+    s.affinity.insert("sect.tiangong|sect.wanshou".into(), 98);
+    let mut g = Game::from_save(game.registry().clone(), &data).unwrap();
+    rest_day(&mut g);
+    let id = "adept.wanshou";
+    let today = g.sect_view().society;
+    assert_eq!(today.envoy_targets[id], "sect.tiangong");
+    assert!(today.assignments[id].contains("天工阁"));
+    assert_eq!(today.affinity["sect.tiangong|sect.wanshou"], 100);
+    assert!(!today.affinity.contains_key("sect.jianhe|sect.wanshou"));
+    let mut old = g.snapshot();
+    old.sects.society.envoy_targets.clear();
+    old.sects
+        .society
+        .assignments
+        .insert(id.into(), "出使邻盟，携灵草修好".into());
+    let mut restored = Game::from_save(game.registry().clone(), &old).unwrap();
+    let migrated = restored.sect_view().society;
+    assert_eq!(migrated.envoy_targets, today.envoy_targets);
+    assert!(migrated.assignments[id].contains("天工阁"));
+    rest_day(&mut restored);
+    assert!(!restored.sect_view().society.envoy_targets.contains_key(id));
 }
